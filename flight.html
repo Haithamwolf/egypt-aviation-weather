@@ -96,16 +96,17 @@ function svg(f,body){const land=DB.land.map(r=>{let d='',prev;for(const [x,y] of
 const track=(f,line,marks)=>`<polyline points="${line.map(f.xy).join(' ')}" fill="none" stroke="#e8641e" stroke-width="3"/>`+marks.map(([p,t,c],k)=>`<circle cx="${f.X(p[1])}" cy="${f.Y(p[0])}" r="5" fill="${c||'#14243d'}"/><text x="${f.X(p[1])+7}" y="${f.Y(p[0])-6+(k>1?(k-1)*15:0)}" font-size="13" font-weight="700" fill="#14243d">${t}</text>`).join('');
 function barb(x,y,dir,spd){let s=Math.round(spd/5)*5,p=26,o=`<path d="M0 0V-26`;const fl=[];while(s>=50){fl.push(`<path d="M0 ${-p}l9 3l-9 4z" fill="#223"/>`);p-=8;s-=50}while(s>=10){o+=`M0 ${-p}l9 -4`;p-=4;s-=10}if(s)o+=`M0 ${-(p===26?22:p)}l5 -2`;
  return spd<3?`<circle cx="${x}" cy="${y}" r="3" fill="none" stroke="#223"/>`:`<g transform="translate(${x.toFixed(0)},${y.toFixed(0)}) rotate(${Math.round(dir)})">${o}" stroke="#223" stroke-width="1.3" fill="none"/>${fl.join('')}</g>`}
-const OM='https://api.open-meteo.com/v1/forecast?';
+const OM='https://api.open-meteo.com/v1/forecast?',tf=(u,o={})=>fetch(u,{...o,signal:AbortSignal.timeout(20000)});
+const iso=t=>new Date(t).toISOString().slice(0,10);
 const nearestPL=fl=>PL.reduce((b,p)=>Math.abs(p[1]-fl)<Math.abs(b[1]-fl)?p:b);
 async function windChart(f,line,fl,when,marks){const [hPa,sfl]=nearestPL(fl),pts=[];for(let r=0;r<6;r++)for(let c=0;c<9;c++){const la=f.b-(r+0.5)*(f.b-f.a)/6,lo=f.w+(c+0.5)*(f.e-f.w)/9;pts.push([Math.max(-85,Math.min(85,la)),(lo+540)%360-180])}
  const h=new Date(+when+18e5).toISOString().slice(0,13)+':00';
- const r=await fetch(`${OM}latitude=${pts.map(p=>p[0].toFixed(2))}&longitude=${pts.map(p=>p[1].toFixed(2))}&hourly=wind_speed_${hPa}hPa,wind_direction_${hPa}hPa,temperature_${hPa}hPa&wind_speed_unit=kn&start_hour=${h}&end_hour=${h}&timezone=GMT`);if(!r.ok)throw r.status;
+ const r=await tf(`${OM}latitude=${pts.map(p=>p[0].toFixed(2))}&longitude=${pts.map(p=>p[1].toFixed(2))}&hourly=wind_speed_${hPa}hPa,wind_direction_${hPa}hPa,temperature_${hPa}hPa&wind_speed_unit=kn&start_hour=${h}&end_hour=${h}&timezone=GMT`);if(!r.ok)throw r.status;
  const g=(await r.json()).map(x=>x.hourly),body=g.map((v,i)=>{const s=v[`wind_speed_${hPa}hPa`][0],d=v[`wind_direction_${hPa}hPa`][0],t=v[`temperature_${hPa}hPa`][0],x=f.X(pts[i][1]),y=f.Y(pts[i][0]);return s==null?'':barb(x,y,d,s)+`<text x="${x}" y="${y+16}" font-size="10" text-anchor="middle" fill="#456">${Math.round(s)}kt ${Math.round(t)}°</text>`}).join('');
  return `<h4>Upper wind and temperature, about FL${pad(sfl)} (${hPa} hPa), valid ${day(when)} ${zulu(new Date(h+'Z'))}</h4>${svg(f,body+track(f,line,marks))}<p><small>Forecast model (Open-Meteo), not an official WAFS chart.</small></p>`}
 // ---- official reports
 const fresh=(t,now=new Date())=>{const k=t.match(/ (\d\d)(\d\d)(\d\d)Z/);if(!k)return false;const d=new Date(now);d.setUTCDate(+k[1]);d.setUTCHours(+k[2],+k[3],0,0);const age=(now-d)/36e5;return age>-1&&age<(t.startsWith('TAF')?30:3)};
-async function reports(ids){const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>''),local=await get('metar.txt');
+async function reports(ids){const get=u=>tf(u,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>''),local=await get('metar.txt');
  let live=await get(`https://aviationweather.gov/api/data/metar?format=raw&taf=true&ids=${ids}`);if(!live)live=await get(`https://metar.vatsim.net/${ids}`);
  return Object.fromEntries(ids.map(id=>{const find=src=>(src.match(new RegExp(`^(?:METAR |SPECI |TAF (?:AMD |COR )?)?${id} \\d{6}Z.*(?:\\n[ \\t]+.*)*`,'gm'))||[]).filter(t=>fresh(t));
   let m=find(live),l=find(local);const isT=t=>/^TAF/.test(t);return [id,[m.find(t=>!isT(t))||l.find(t=>!isT(t)),m.find(isT)||l.find(isT)]]}))}
@@ -138,7 +139,7 @@ $('form').onsubmit=async e=>{e.preventDefault();const out=$('out'),say=t=>out.in
  say('Preparing the flight folder… / جارٍ إعداد الملف');
  try{const a=DB.ap[A_],b=DB.ap[B_],G=gc([a[3],a[4]],[b[3],b[4]]),n=Math.min(12,Math.max(4,Math.ceil(G.nm/300))),P=[...Array(n+1)].map((_,i)=>G.at(i/n)),pts={nm:G.nm,p:P},all=[...P,...alts.map(i=>[DB.ap[i][3],DB.ap[i][4]])];
   const vars=[...PL.flatMap(([p])=>[`wind_speed_${p}hPa`,`wind_direction_${p}hPa`,`temperature_${p}hPa`,`cloud_cover_${p}hPa`]),'visibility','wind_speed_10m','wind_direction_10m','wind_gusts_10m','weather_code','cloud_cover_low','temperature_2m','dew_point_2m','pressure_msl','precipitation','freezing_level_height'];
-  const r=await fetch(`${OM}latitude=${all.map(p=>p[0].toFixed(3))}&longitude=${all.map(p=>p[1].toFixed(3))}&hourly=${vars}&wind_speed_unit=kn&forecast_days=16&timezone=GMT`);if(!r.ok)throw r.status;
+  const r=await tf(`${OM}latitude=${all.map(p=>p[0].toFixed(3))}&longitude=${all.map(p=>p[1].toFixed(3))}&hourly=${vars}&wind_speed_unit=kn&start_date=${iso(+dep)}&end_date=${iso(Math.min(+dep+1728e5,Date.now()+1296e6))}&timezone=GMT`);if(!r.ok)throw r.status;
   const H=(await r.json()).map(x=>x.hourly),mv=a[6],tc=course(P[0],P[1]),mc=(tc-mv+360)%360,fls=levels(mc,ac.ceil,G.nm,ac.heli),R=rank(H,pts,dep,ac,tas,fls),mine=rank(H,pts,dep,ac,tas,[req])[0];
   if(!mine||!R.length||!isFinite(mine.min))throw 'no usable wind data for this time or speed';
   const best=R[0],eta=new Date(+dep+mine.min*6e4),avg=k=>mine.L.reduce((s,l)=>s+l[k],0)/mine.L.length;
@@ -148,8 +149,10 @@ $('form').onsubmit=async e=>{e.preventDefault();const out=$('out'),say=t=>out.in
   const line=[...Array(61)].map((_,i)=>G.at(i/60)),mid=G.at(.5),marks=[[P[0],A_],[P[n],B_],...alts.map(i=>[[DB.ap[i][3],DB.ap[i][4]],i,'#2a6fd6'])],f=frame([...line,...marks.map(m=>m[0])]);
   const vor=DB.vor.filter(([,la,lo])=>line.some(p=>Math.abs(p[0]-la)<1&&Math.abs((p[1]-lo+540)%360-180)<1.2));
   const seen=[],vmarks=vor.filter(([,la,lo])=>{const x=f.X(lo),y=f.Y(la);if(seen.some(s=>Math.hypot(s[0]-x,s[1]-y)<34))return false;seen.push([x,y]);return true}).map(([id,la,lo])=>`<path d="M${f.X(lo)} ${f.Y(la)-4}l4 7h-8z" fill="#1d5c3a"/><text x="${f.X(lo)+5}" y="${f.Y(la)+10}" font-size="10" fill="#1d5c3a">${esc(id)}</text>`).join('');
+  say('Getting weather reports… / جارٍ جلب التقارير');
   const rep=await reports([A_,B_,...alts]);
   const second=Math.abs(best.fl-req)>=20?best.fl:Math.max(30,req-40);
+  say('Drawing wind charts… / جارٍ رسم خرائط الرياح');
   let charts='';try{charts=await windChart(f,line,req,new Date(+dep+mine.min*3e4),marks)+await windChart(f,line,second,new Date(+dep+mine.min*3e4),marks)}catch(_){charts='<p>Wind charts could not be loaded. Submit again.</p>'}
   const regional=[a,b].every(x=>x[3]>10&&x[3]<45&&x[4]>-10&&x[4]<65);
   const now=new Date(),route=$('route').value.trim(),notams=$('notams').value.trim();
