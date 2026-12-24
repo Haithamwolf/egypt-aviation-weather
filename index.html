@@ -8,10 +8,27 @@ details{background:#14305a;border-radius:8px;margin:8px 0;padding:10px}b.s{float
 table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;border-bottom:1px solid #345;text-align:start}
 .box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}#tiles a{display:block;border-radius:10px;padding:10px;color:#000;text-decoration:none}#tiles big{display:block;font-weight:bold;font-size:1.3em}#tiles small{display:block}pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
 </style>
-<button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="tiles"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
+<button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="tiles"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" loading="lazy" title="Windy map"></iframe>
 
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
+let MAP,MARKS;
+function drawMap(lang,points){const box=document.getElementById('mapbox');if(!box||typeof L=='undefined')return;
+ const t=lang=='ar'?{h:'خريطة الموقف الجوي: اضغط على أي مكان لمعرفة طقسه',w:'جارٍ التحميل…',f:'تعذّر جلب الطقس.',v:'مدى الرؤية (كم)',wd:'الرياح (اتجاه / عقدة، هبات)',t:'الحرارة (°م)',rh:'الرطوبة',p:'الضغط (hPa)',cc:'السحب',n:'خلال 24 ساعة: أقل رؤية / أقصى هبات'}
+  :{h:'Weather map: tap any place for its weather',w:'Loading…',f:'Weather unavailable.',v:'Visibility (km)',wd:'Wind (direction / kt, gust)',t:'Temp (°C)',rh:'Humidity',p:'Pressure (hPa)',cc:'Cloud',n:'Next 24 h: min visibility / max gust'};
+ const vis=v=>v==null?'–':v>=10000?'10+':(v/1000).toFixed(1),r=v=>v==null?'–':Math.round(v);
+ if(!MAP){box.innerHTML='<h3></h3><div style="height:440px;border-radius:8px;direction:ltr"></div>';
+  MAP=L.map(box.lastChild).setView([27,30.8],5);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap, © CARTO'}).addTo(MAP);
+  MARKS=L.layerGroup().addTo(MAP);
+  MAP.on('click',async e=>{const q=MAP.tt,ll=e.latlng.wrap(),pop=L.popup().setLatLng(e.latlng).setContent(q.w).openOn(MAP);
+   try{const x=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll.lat.toFixed(4)}&longitude=${ll.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&hourly=visibility,wind_gusts_10m&forecast_hours=24&wind_speed_unit=kn`)).json();
+    const c=x.current,h=x.hourly,ok=a=>a.filter(v=>v!=null);
+    pop.setContent(`<div dir="${MAP.dir}"><b dir="ltr">${ll.lat.toFixed(2)}, ${ll.lng.toFixed(2)}</b><br>${q.v}: ${vis(c.visibility)}<br>${q.wd}: ${r(c.wind_direction_10m)}° / ${r(c.wind_speed_10m)}, ${r(c.wind_gusts_10m)}<br>${q.t}: ${r(c.temperature_2m)}<br>${q.rh}: ${r(c.relative_humidity_2m)}%<br>${q.p}: ${r(c.pressure_msl)}<br>${q.cc}: ${r(c.cloud_cover)}%<br>${q.n}: ${vis(ok(h.visibility).length?Math.min(...ok(h.visibility)):null)} / ${ok(h.wind_gusts_10m).length?r(Math.max(...ok(h.wind_gusts_10m))):'–'}</div>`)}
+   catch(err){pop.setContent(q.f)}})}
+ MAP.tt=t;MAP.dir=lang=='ar'?'rtl':'ltr';box.firstChild.textContent=t.h;MARKS.clearLayers();
+ for(const p of points)L.circleMarker([p.lat,p.lon],{radius:8,color:'#000',weight:1,fillOpacity:.95,fillColor:p.c,bubblingMouseEvents:false}).bindPopup(`<div dir="${MAP.dir}">${p.html}</div>`).addTo(MARKS)}
 const A=[['HECA','Cairo','القاهرة',30.112,31.397],['HESX','Sphinx, Al Jiza','سفنكس، الجيزة',30.108,30.896],['HECP','Capital, New Cairo','العاصمة، القاهرة الجديدة',30.065,31.84],['HEBA','Alexandria','الإسكندرية',30.932,29.696],['HEAL','El Alamein','العلمين',30.924,28.462],['HEMM','Mersa Matruh','مرسى مطروح',31.324,27.222],['HEGN','Hurghada','الغردقة',27.177,33.797],['HESH','Sharm El Sheikh','شرم الشيخ',27.977,34.395],['HEMA','Marsa Alam','مرسى علم',25.556,34.592],['HELX','Luxor','الأقصر',25.671,32.706],['HESN','Aswan','أسوان',23.961,32.82],['HEBL','Abu Simbel','أبو سمبل',22.376,31.612],['HEAT','Asyut','أسيوط',27.046,31.013],['HESG','Suhaj','سوهاج',26.343,31.743],['HEPS','Port Said','بورسعيد',31.279,32.241],['HEAR','El Arish','العريش',31.055,33.828],['HETR','At Tur','الطور',28.209,33.645],['HETB','Taba','طابا',29.594,34.776],['HESC','Saint Catherine','سانت كاترين',28.684,34.064]];
 const T={en:{h:'Egypt airport weather',note:'Advisory only, not an operational decision. Crosswind and NOTAMs are not checked. The pilot in command and official briefings decide. Limits used: NO-FLY below 1,500 m visibility, over 35 kt or thunderstorm; CAUTION below 5,000 m, over 25 kt or fog.',L:['NO-FLY','CAUTION','OK','NO OFFICIAL REPORT'],upd:'Updated',vis:'Visibility',wind:'Max wind/gust',p:'Pressure',temp:'Temperature',day:'Date',now:'Next 24 h',out:'10-day outlook (model)',mapt:'Live map',err:'Forecast unavailable',noff:'No current official report, forecast only',cc:'Egypt',ts:'thunderstorm',fog:'fog',good:'within limits'},
 ar:{h:'طقس مطارات مصر',note:'للاسترشاد فقط وليس قرارًا تشغيليًا. لم يتم فحص الرياح العرضية أو NOTAM. القرار لقائد الطائرة والنشرات الرسمية. الحدود: لا طيران عند رؤية أقل من 1500 متر أو رياح فوق 35 عقدة أو عواصف رعدية؛ حذر عند رؤية أقل من 5000 متر أو رياح فوق 25 عقدة أو شبورة.',L:['لا طيران','حذر','مناسب','لا يوجد تقرير رسمي'],upd:'آخر تحديث',vis:'الرؤية',wind:'أقصى رياح',p:'الضغط',temp:'الحرارة',day:'التاريخ',now:'الـ24 ساعة القادمة',out:'توقعات 10 أيام (نموذج)',mapt:'خريطة حية',err:'التوقعات غير متاحة',noff:'لا يوجد تقرير رسمي حالي، توقعات فقط',cc:'مصر',ts:'عواصف رعدية',fog:'شبورة',good:'ضمن الحدود'}};
@@ -121,7 +138,8 @@ function render(){const t=T[lang];document.documentElement.lang=lang;document.do
  $('tiles').innerHTML=tiles.join('');
  extras(levels);
  today(levels);
- $('layers').innerHTML=['wind','pressure','temp','visibility','satellite'].map((x,i)=>`<a href="#map" onclick="windy('${x}');return false">${(lang=='en'?['Wind','Pressure','Temperature','Visibility','Satellite']:['الرياح','الضغط','الحرارة','الرؤية','الأقمار الصناعية'])[i]}</a>`).join(' · ')}
+ $('layers').innerHTML=['wind','pressure','temp','visibility','satellite'].map((x,i)=>`<a href="#map" onclick="windy('${x}');return false">${(lang=='en'?['Wind','Pressure','Temperature','Visibility','Satellite']:['الرياح','الضغط','الحرارة','الرؤية','الأقمار الصناعية'])[i]}</a>`).join(' · ');
+ drawMap(lang,A.map((a,k)=>({lat:a[3],lon:a[4],c:['#ff7a70','#ffd34d','#6fdc8c','#bbb'][levels[k]],html:`<b>${a[lang=='ar'?2:1]}</b> (${a[0]})<br>${T[lang].L[levels[k]]}<br><a href="#d${a[0]}" onclick="const d=document.querySelector('#list details:nth-of-type(${k+1})');d.open=true;d.scrollIntoView()">▼</a>`})))}
 async function load(){
  const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl&daily=weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
  try{const r=await fetch(u);if(!r.ok)throw 0;F=await r.json();stamp=new Date()}catch(e){F=null}
