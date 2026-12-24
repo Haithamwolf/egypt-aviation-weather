@@ -13,9 +13,10 @@ jobs:
           curl -sSf -o new.txt 'https://aviationweather.gov/api/data/metar?format=raw&taf=true&ids=HECA,HESX,HECP,HEBA,HEAL,HEMM,HEGN,HESH,HEMA,HELX,HESN,HEBL,HEAT,HESG,HEPS,HEAR,HETR,HETB,HESC,HESW,HEDK,HEKG,HEOW'
           mv new.txt metar.txt
           curl -sSf 'https://aviationweather.gov/api/data/isigmet?format=json' | jq -r '.[] | select(.firId=="HECC") | .rawSigmet' > sigmet.new && mv sigmet.new sigmet.txt
+          curl -sSf 'https://aviationweather.gov/api/data/isigmet?format=json' | jq -c '[.[] | {fir:.firId, raw:.rawSigmet, from:.validTimeFrom, to:.validTimeTo, c:.coords}]' > sigmets.new && mv sigmets.new sigmets.json
           git config user.name weather-bot
           git config user.email weather-bot@users.noreply.github.com
-          git add metar.txt sigmet.txt && git commit -m update && git push || true
+          git add metar.txt sigmet.txt sigmets.json && git commit -m update && git push || true
       - run: |
           git pull --rebase
           python3 notamet.py
