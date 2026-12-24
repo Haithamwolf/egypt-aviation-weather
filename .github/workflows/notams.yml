@@ -2,7 +2,7 @@ name: notams
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '3-58/5 * * * *'
 concurrency: notams
 permissions:
   contents: write
