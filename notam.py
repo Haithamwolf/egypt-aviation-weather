@@ -33,8 +33,11 @@ def save(doc):
     doc['updated'] = now.strftime('%Y-%m-%dT%H:%MZ')
     json.dump(doc, open('notams.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     for c in (['config', 'user.name', 'notam-bot'], ['config', 'user.email', 'notam-bot@users.noreply.github.com'],
-              ['add', 'notams.json'], ['commit', '-m', 'NOTAMs'], ['pull', '--rebase'], ['push']):
+              ['add', 'notams.json']):
         subprocess.run(['git', *c], check=True)
+    if subprocess.run(['git', 'diff', '--cached', '--quiet']).returncode:  # commit only when something changed
+        for c in (['commit', '-m', 'NOTAMs'], ['pull', '--rebase'], ['push']):
+            subprocess.run(['git', *c], check=True)
 
 def main():
     e = os.environ
