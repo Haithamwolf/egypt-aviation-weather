@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          curl -sSf -o new.txt 'https://aviationweather.gov/api/data/metar?format=raw&taf=true&ids=HECA,HESX,HECP,HEBA,HEAL,HEMM,HEGN,HESH,HEMA,HELX,HESN,HEBL,HEAT,HESG,HEPS,HEAR,HETR,HETB,HESC'
+          curl -sSf -o new.txt 'https://aviationweather.gov/api/data/metar?format=raw&taf=true&ids=HECA,HESX,HECP,HEBA,HEAL,HEMM,HEGN,HESH,HEMA,HELX,HESN,HEBL,HEAT,HESG,HEPS,HEAR,HETR,HETB,HESC,HESW,HEDK,HEKG,HEOW'
           mv new.txt metar.txt
           curl -sSf 'https://aviationweather.gov/api/data/isigmet?format=json' | jq -r '.[] | select(.firId=="HECC") | .rawSigmet' > sigmet.new && mv sigmet.new sigmet.txt
           git config user.name weather-bot
