@@ -170,6 +170,7 @@ ${table(mine.L.map((l,k)=>[`${k+1}/${n}`,`${pad(l.dir)}° ${Math.round(l.spd)} k
 <p><small>Planning aid only. It does not replace an official met briefing, NOTAMs, the filed flight plan or the aircraft flight manual. / للتخطيط فقط.</small></p></div>`;
   if($('files').files.length)await attach($('charts_'),$('files').files);out.scrollIntoView()}
  catch(err){say(`Could not build the briefing (${esc(err)}). Try again. / تعذّر الإعداد، حاول مرة أخرى.`)}};
+ready.then(()=>{if(location.hash==='#go')$('form').requestSubmit()});
 
 </script><script data-goatcounter="https://egyptweather.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </html>
