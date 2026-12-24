@@ -8,7 +8,7 @@ details{background:#14305a;border-radius:8px;margin:8px 0;padding:10px}b.s{float
 table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;border-bottom:1px solid #345;text-align:start}
 .box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}#tiles a{display:block;border-radius:10px;padding:10px;color:#000;text-decoration:none}#tiles big{display:block;font-weight:bold;font-size:1.3em}#tiles small{display:block}pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
 </style>
-<button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="cs" class="box"></div><div id="tiles"></div><div id="days" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
+<button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="tiles"></div><div id="days" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" loading="lazy" title="Windy map"></iframe>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -41,6 +41,11 @@ function obsColour(line){const w=line.split(/\s+/),v=w.includes('CAVOK')?9999:w.
  return v==null?null:colourState(+v>=9999?1e5:+v,b.length?Math.min(...b):null)}
 const chip=c=>c?`<b class="k" style="background:${c[3]};color:#000;border:1px solid #000;border-radius:6px;padding:0 6px">${c[0]}</b>`:'–';
 const csKey=l=>`<h3>${l=='en'?'Airfield colour code (military)':'كود ألوان المطار (العسكري)'}</h3><div class="scroll"><table><tr><th></th><th>${l=='en'?'Visibility at least':'الرؤية لا تقل عن'}</th><th>${l=='en'?'Cloud base at least':'قاعدة السحب لا تقل عن'}</th></tr>${CS.map(c=>`<tr><td>${chip(c)}</td><td dir="ltr">${c[2]?c[2]/1000+' km':'< 0.8 km'}</td><td dir="ltr">${c[1]?c[1]+' ft':'< 200 ft'}</td></tr>`).join('')}</table></div><p><small>${l=='en'?'NATO-style values; the worse of visibility and cloud decides. BLACK = runway unusable for a non-weather reason. Confirm against your own unit\'s table.':'قيم على نظام الناتو، والأسوأ بين الرؤية والسحب هو الذي يحدد اللون. BLACK = الممر غير صالح لسبب غير جوي. يُراجع مع الجدول المعتمد بالوحدة.'}</small></p>`;
+// whole-country picture from per-airfield worst values
+function overview(q,lang,h){const n=q.length,c=f=>q.filter(f).length,g=Math.round(Math.max(0,...q.map(a=>a.gust||0))),v=c(a=>a.vis!=null&&a.vis<5000),w=c(a=>a.gust>25),f=c(a=>a.fog),t=c(a=>a.ts),d=c(a=>a.du>=250),r=c(a=>a.rain>=1),ar=lang=='ar';
+ const main=[t&&(ar?'العواصف الرعدية':'thunderstorms'),v&&(ar?'انخفاض الرؤية':'low visibility'),f&&(ar?'الشبورة':'fog'),w&&(ar?'الرياح':'wind'),d&&(ar?'الأتربة':'dust'),r&&(ar?'الأمطار':'rain')].filter(Boolean);
+ const rows=ar?[['رؤية أقل من 5 كم',v],['هبات فوق 25 عقدة (أقصى '+g+')',w],['خطر شبورة',f],['عواصف رعدية',t],['أتربة كثيفة',d],['أمطار',r]]:[['Visibility under 5 km',v],['Gusts over 25 kt (highest '+g+')',w],['Fog risk',f],['Thunderstorms',t],['Heavy dust',d],['Rain',r]];
+ return `<h3>${ar?'الموقف العام في مصر':'Egypt at a glance'} (${h} ${ar?'ساعة':'h'})</h3><p><b>${main.length?(ar?'أهم المؤثرات: ':'Main factors: ')+main.join(ar?'، ':', '):(ar?'لا توجد مؤثرات عامة ظاهرة':'No widespread hazard showing')}</b></p><table>${rows.map(([k,x])=>`<tr><td>${k}</td><td dir="ltr">${x} / ${n}</td></tr>`).join('')}</table>`}
 // level: 0 no-fly, 1 caution, 2 ok
 function judge(vis,wind,ts,fog){return (vis<1500||wind>35||ts)?0:(vis<5000||wind>25||fog)?1:2}
 function official(txt){ // worst case over raw METAR + TAF lines of one airport
@@ -159,6 +164,7 @@ function render(){const t=T[lang];document.documentElement.lang=lang;document.do
  const levels=[],tiles=[];train=[];
  const W10=A.map((a,i)=>{const h=F&&F[i]?.hourly;return h?.precipitation?windowsOf(h,Math.max(h.time.findIndex(t=>t>=F[i].current.time),0)):null});
  $('days').innerHTML=W10.some(Boolean)?winSummary(A.map((a,i)=>[a[lang=='ar'?2:1],W10[i]]),lang):'';
+ const ovl=[];
  $('list').innerHTML=A.map((a,i)=>{const f=F&&F[i],o=O[a[0]],ok=o&&fresh(o.obs);
   let rows='',model=null;
   if(f){const h=f.hourly,n=h.time.findIndex(x=>x>=f.current.time),s=k=>h[k].slice(Math.max(n,0),Math.max(n,0)+24);
@@ -179,12 +185,14 @@ function render(){const t=T[lang];document.documentElement.lang=lang;document.do
   if(!col&&f){const h=f.hourly,n=Math.max(h.time.findIndex(t=>t>=f.current.time),0),T=h.temperature_2m?.[n],D=h.dew_point_2m?.[n];
    col=colourState(h.visibility?.[n],h.cloud_cover_low?.[n]>=25?Math.max(T-D,0)*400:null);est=lang=='en'?' (model)':' (نموذج)'}let rain=null,cb;
   if(f){const h=f.hourly,n=Math.max(h.time.findIndex(t=>t>=f.current.time),0),s=k=>(h[k]||[]).slice(n,n+24);if(h.precipitation){rain=Math.round(s('precipitation').reduce((a,b)=>a+(b||0),0)*10)/10;cb=cbEst(s('cloud_cover_low'),s('temperature_2m'),s('dew_point_2m'))}}
+  ovl[i]={vis:src.length?v:null,gust:src.length?w:0,ts:src.some(q=>q.ts),fog:src.some(q=>q.fog),du,rain};
   const obs=ok?o.t.split('\n').find(q=>/^(METAR |SPECI )?HE/.test(q)):null;
   const wx=`<p>${x.r24}: ${rain??'–'} · ${x.cbe}: ${cbText(cb,lang)} · ${x.cbr}: ${mBase(obs,lang)}</p>`+(src.length?hazards({v,g:w,ts:src.some(q=>q.ts),fog:src.some(q=>q.fog),du,rain,cb},lang):'');
 dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب النموذج (عقدة)','أقصى تركيز للأتربة (ميكروجرام/م³)'];
   tiles[i]=`<a class="${'rygn'[l]}" href="#${a[0]}" onclick="document.getElementById('${a[0]}').open=true"><b>${a[0]}</b><small>${a[lang=='ar'?2:1]}</small><big>${t.L[l]}</big><small>${chip(col)}${est}</small>${later}${src.length?`<small dir="ltr">👁 ${(seen?seen.vis:v)>=9999?'10+':Math.round((seen?seen.vis:v)/100)/10} km · 💨 ${Math.round(seen?seen.wind:w)} kt${f?' · 🌡 '+Math.round(f.current.temperature_2m)+'°':''}</small>`:''}</a>`;
   return `<details id="${a[0]}" ${open.includes(a[0])?'open':''}><summary><b class="s ${'rygn'[l]}">${t.L[l]}</b>${a[lang=='ar'?2:1]}${lang=='ar'?'، ':', '}${t.cc} (${a[0]})</summary><p>${chip(col)}${est} ${later}</p><p>${why}</p>${wx}${W10[i]?winTable(W10[i],lang):''}${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th><th>${RC[lang].r}</th></tr>${rows}</table>`:''}</details>`}).join('');
  $('tiles').innerHTML=tiles.join('');
+ $('ov').innerHTML=overview(ovl.filter(Boolean),lang,24);
  $('cs').innerHTML=(lang=='en'?`<h3>How the colours are decided</h3><p><b class="k r">${T[lang].L[0]}</b> visibility under 1.5 km, wind over 35 kt, or thunderstorm.</p><p><b class="k y">${T[lang].L[1]}</b> visibility under 5 km, wind over 25 kt, or fog.</p><p><b class="k g">${T[lang].L[2]}</b> none of these, with an official report.</p><p><b class="k n">GREY</b> no official report and no hazard in the model.</p><p><small>The big colour is the latest observed report. A ⚠ line means the airport forecast or the next 24 h of the model is worse. Without a report, the forecast and model decide. The military green code (3.7 to 5 km) still counts as CAUTION here.</small></p>`
  :`<h3>كيف يتحدد اللون</h3><p><b class="k r">${T[lang].L[0]}</b> رؤية أقل من 1.5 كم أو رياح فوق 35 عقدة أو عواصف رعدية.</p><p><b class="k y">${T[lang].L[1]}</b> رؤية أقل من 5 كم أو رياح فوق 25 عقدة أو شبورة.</p><p><b class="k g">${T[lang].L[2]}</b> لا شيء مما سبق مع وجود تقرير رسمي.</p><p><b class="k n">رمادي</b> لا يوجد تقرير رسمي ولا خطر في النموذج.</p><p><small>لون المربع من آخر تقرير رصد. علامة ⚠ تعني أن توقعات المطار أو النموذج خلال 24 ساعة أسوأ. بدون تقرير، تحدد التوقعات والنموذج اللون. الكود العسكري الأخضر (3.7 إلى 5 كم) يُحسب هنا حذرًا.</small></p>`)+csKey(lang);
  extras(levels);
