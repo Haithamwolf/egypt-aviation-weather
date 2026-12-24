@@ -116,6 +116,29 @@ const last=gc(prev,B).nm,nm=fix.reduce((s,f)=>s+f.leg,0)+last,str=[];fix.forEach
 return {...SR,fix,nm,last,str:str.join(' ')+' DCT',added,egypt:SR.fix.length?SR.fix[SR.fix.length-1].id:null}}
 const chartXY=p=>[400+p[1]*11.43,1325-655.1*Math.asinh(Math.tan(p[0]*Math.PI/180))];
 const onChart=pts=>pts.every(p=>p[1]>-34&&p[1]<69&&p[0]>-35&&p[0]<72);
-function sigwxSvg(src,line,marks){const xy=p=>chartXY(p).map(v=>v.toFixed(1)).join(','),pl=line.map(xy).join(' '),
-lab=([p,t],big)=>{const [x,y]=chartXY(p);return `<circle cx="${x}" cy="${y}" r="${big?8:5}" fill="#d6006c"/><text x="${x+9}" y="${y-5}" font-size="${big?26:18}" font-weight="700" fill="#d6006c" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text>`};
-return `<svg class="chart" viewBox="0 0 1426 1897" style="width:100%;background:#fff" role="img" aria-label="Significant weather chart with route"><image href="${src}" width="1426" height="1897"/><polyline points="${pl}" fill="none" stroke="#fff" stroke-width="10"/><polyline points="${pl}" fill="none" stroke="#d6006c" stroke-width="5"/>${marks.filter((m,i)=>{if(m[2])return true;const [x,y]=chartXY(m[0]);const near=q=>{const [a,b]=chartXY(q[0]);return Math.hypot(a-x,b-y)<34};return !marks.some((q,j)=>j!==i&&(q[2]||j<i)&&near(q))}).map(m=>lab(m,m[2])).join('')}</svg>`}
+function sigwxSvg(src,line,marks){const xy=p=>chartXY(p).map(v=>v.toFixed(1)).join(','),pl=line.map(xy).join(' '),C=line.map(chartXY),xs=C.map(c=>c[0]),ys=C.map(c=>c[1]),vw=Math.min(1426,Math.max(420,Math.max(...xs)-Math.min(...xs)+200,(Math.max(...ys)-Math.min(...ys)+200)*.8)),vh=vw*1.2,vx=Math.max(0,Math.min(1426-vw,(Math.min(...xs)+Math.max(...xs)-vw)/2)),vy=Math.max(0,Math.min(1897-vh,(Math.min(...ys)+Math.max(...ys)-vh)/2)),K=Math.max(.6,vw/800),
+lab=([p,t],big)=>{const [x,y]=chartXY(p);return `<circle cx="${x}" cy="${y}" r="${(big?8:5)*K}" fill="#d6006c"/><text x="${x+9}" y="${y-5}" font-size="${(big?26:18)*K}" font-weight="700" fill="#d6006c" stroke="#fff" stroke-width="${4*K}" paint-order="stroke">${t}</text>`};
+return `<svg class="chart" viewBox="${vx.toFixed(0)} ${vy.toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}" style="width:100%;background:#fff" role="img" aria-label="Significant weather chart with route"><image href="${src}" width="1426" height="1897"/><polyline points="${pl}" fill="none" stroke="#fff" stroke-width="${10*K}"/><polyline points="${pl}" fill="none" stroke="#d6006c" stroke-width="${5*K}"/>${marks.filter((m,i)=>{if(m[2])return true;const [x,y]=chartXY(m[0]);const near=q=>{const [a,b]=chartXY(q[0]);return Math.hypot(a-x,b-y)<34*K};return !marks.some((q,j)=>j!==i&&(q[2]||j<i)&&near(q))}).map(m=>lab(m,m[2])).join('')}</svg>`}
+function bad(k){let m;
+if(m=k.match(/^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$/))return +m[1]>=20||+m[2]>=25;
+if(/^\d{4}$/.test(k))return +k<5000;
+if(m=k.match(/^(?:BKN|OVC)(\d{3})/))return +m[1]<15||/CB|TCU/.test(k);
+return /(CB|TCU)$/.test(k)||/^VV\d/.test(k)||/^[-+]?(VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(TS|DZ|RA|SN|SG|PL|GR|GS|BR|FG|FU|VA|DU|SA|HZ|SQ|FC|SS|DS)+$/.test(k)}
+const flagged=t=>t.split(/\s+/).filter(bad);
+function tafTime(s,when){const d=+s.slice(0,2),h=+s.slice(2,4),mi=+s.slice(4,6)||0;
+return [-1,0,1].map(o=>Date.UTC(when.getUTCFullYear(),when.getUTCMonth()+o,d,h,mi)).sort((a,b)=>Math.abs(a-when)-Math.abs(b-when))[0]}
+function tafAt(taf,when){const T=taf.replace(/=\s*$/,'').trim().split(/\s+/),i=T.findIndex(k=>/^\d{4}\/\d{4}$/.test(k));if(i<0)return null;
+const [a,b]=T[i].split('/');if(when<tafTime(a,when)||when>tafTime(b,when))return null;
+let base=[],extra=[],cur={type:'base',k:[]};const G=[cur];
+for(let j=i+1;j<T.length;j++){const k=T[j];let m;
+if(m=k.match(/^FM(\d{6})$/))G.push(cur={type:'FM',at:m[1],k:[]});
+else if(k==='BECMG'||k==='TEMPO'&&!(cur.type==='PROB'&&!cur.k.length&&!cur.win)||/^PROB\d\d$/.test(k))G.push(cur={type:/^PROB/.test(k)?'PROB':k,tag:k,k:[]});
+else if(k==='TEMPO')cur.tag+=' TEMPO';
+else if(/^\d{4}\/\d{4}$/.test(k)&&!cur.win)cur.win=k.split('/');else cur.k.push(k)}
+for(const g of G){if(g.type==='base')base=g.k;
+else if(g.type==='FM'){if(when>=tafTime(g.at,when)){base=g.k;extra=[]}}
+else if(g.win){const s=tafTime(g.win[0],when),e=tafTime(g.win[1],when);
+if(g.type==='BECMG'){if(when>=e)extra.push(['after change',g.k]);else if(when>=s)extra.push(['changing now',g.k])}else if(when>=s&&when<=e)extra.push([g.tag,g.k])}}
+return [['prevailing',base],...extra].map(([l,k])=>[l,k.join(' ')])}
+function inPoly(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.lat>p[0])!==(b.lat>p[0])&&p[1]<(b.lon-a.lon)*(p[0]-a.lat)/(b.lat-a.lat)+a.lon)c=!c}return c}
+const sigmetsOnRoute=(list,pts,dep,eta)=>list.filter(s=>s.c&&s.c.length>2&&s.to*1000>=dep&&s.from*1000<=eta&&pts.some(p=>inPoly(p,s.c)));
