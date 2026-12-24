@@ -15,6 +15,7 @@ table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;borde
 <script>
 let MAP,MARKS;
 function drawMap(lang,points){const box=document.getElementById('mapbox');if(!box||typeof L=='undefined')return;
+ const lang2=()=>MAP.dir=='rtl'?'ar':'en';
  const t=lang=='ar'?{h:'خريطة الموقف الجوي: اضغط على أي مكان لمعرفة طقسه',w:'جارٍ التحميل…',f:'تعذّر جلب الطقس.',v:'مدى الرؤية (كم)',wd:'الرياح (اتجاه / عقدة، هبات)',t:'الحرارة (°م)',rh:'الرطوبة',p:'الضغط (hPa)',cc:'السحب',n:'خلال 24 ساعة: أقل رؤية / أقصى هبات'}
   :{h:'Weather map: tap any place for its weather',w:'Loading…',f:'Weather unavailable.',v:'Visibility (km)',wd:'Wind (direction / kt, gust)',t:'Temp (°C)',rh:'Humidity',p:'Pressure (hPa)',cc:'Cloud',n:'Next 24 h: min visibility / max gust'};
  const vis=v=>v==null?'–':v>=10000?'10+':(v/1000).toFixed(1),r=v=>v==null?'–':Math.round(v);
@@ -24,9 +25,9 @@ function drawMap(lang,points){const box=document.getElementById('mapbox');if(!bo
   L.control.layers({'🛰 قمر صناعي / Satellite':sat,'🗺 خريطة / Map':str},null,{collapsed:false}).addTo(MAP);
   MARKS=L.layerGroup().addTo(MAP);
   MAP.on('click',async e=>{const q=MAP.tt,ll=e.latlng.wrap(),pop=L.popup().setLatLng(e.latlng).setContent(q.w).openOn(MAP);
-   try{const x=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll.lat.toFixed(4)}&longitude=${ll.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&hourly=visibility,wind_gusts_10m&forecast_hours=24&wind_speed_unit=kn`)).json();
+   try{const x=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll.lat.toFixed(4)}&longitude=${ll.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,cloud_cover,cloud_cover_low,dew_point_2m,precipitation,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&hourly=visibility,wind_gusts_10m&forecast_hours=24&wind_speed_unit=kn`)).json();
     const c=x.current,h=x.hourly,ok=a=>a.filter(v=>v!=null);
-    pop.setContent(`<div dir="${MAP.dir}"><b dir="ltr">${ll.lat.toFixed(2)}, ${ll.lng.toFixed(2)}</b><br>${q.v}: ${vis(c.visibility)}<br>${q.wd}: ${r(c.wind_direction_10m)}° / ${r(c.wind_speed_10m)}, ${r(c.wind_gusts_10m)}<br>${q.t}: ${r(c.temperature_2m)}<br>${q.rh}: ${r(c.relative_humidity_2m)}%<br>${q.p}: ${r(c.pressure_msl)}<br>${q.cc}: ${r(c.cloud_cover)}%<br>${q.n}: ${vis(ok(h.visibility).length?Math.min(...ok(h.visibility)):null)} / ${ok(h.wind_gusts_10m).length?r(Math.max(...ok(h.wind_gusts_10m))):'–'}</div>`)}
+    pop.setContent(`<div dir="${MAP.dir}"><b dir="ltr">${ll.lat.toFixed(2)}, ${ll.lng.toFixed(2)}</b><br>${q.v}: ${vis(c.visibility)}<br>${q.wd}: ${r(c.wind_direction_10m)}° / ${r(c.wind_speed_10m)}, ${r(c.wind_gusts_10m)}<br>${q.t}: ${r(c.temperature_2m)}<br>${q.rh}: ${r(c.relative_humidity_2m)}%<br>${q.p}: ${r(c.pressure_msl)}<br>${q.cc}: ${r(c.cloud_cover)}%<br>${RC[lang2()].r}: ${c.precipitation??'–'}<br>${RC[lang2()].cbe}: ${cbText(c.cloud_cover_low==null?undefined:cbEst([c.cloud_cover_low],[c.temperature_2m],[c.dew_point_2m]),lang2())}<br>${q.n}: ${vis(ok(h.visibility).length?Math.min(...ok(h.visibility)):null)} / ${ok(h.wind_gusts_10m).length?r(Math.max(...ok(h.wind_gusts_10m))):'–'}</div>`)}
    catch(err){pop.setContent(q.f)}})}
  MAP.tt=t;MAP.dir=lang=='ar'?'rtl':'ltr';box.firstChild.textContent=t.h;MARKS.clearLayers();
  for(const p of points)L.circleMarker([p.lat,p.lon],{radius:8,color:'#000',weight:1,fillOpacity:.95,fillColor:p.c,bubblingMouseEvents:false}).bindPopup(`<div dir="${MAP.dir}">${p.html}</div>`).addTo(MARKS)}
@@ -75,6 +76,17 @@ function extras(levels){const s=S[lang],t=T[lang],m=new Date().getMonth(),name=i
 
 const P=[[850,'5,000 ft'],[700,'FL100'],[500,'FL180'],[300,'FL300'],[250,'FL340'],[200,'FL390']];
 const U=[['Cairo','القاهرة',30.12,31.41],['North coast','الساحل الشمالي',31.33,27.22],['Sinai / Red Sea','سيناء والبحر الأحمر',27.98,34.39],['Upper Egypt','الصعيد',23.96,32.82]];
+const RC={en:{r:'Rain (mm)',r24:'Rain, next 24 h (mm)',r48:'Rain, next 48 h (mm)',cbe:'Cloud base, estimated (model)',cbr:'Cloud base in station report',none:'no low cloud expected',nsc:'no significant cloud',hz:'Hazards to flying',nohz:'none found in model data',
+ h:{ts:'Thunderstorm: lightning, severe turbulence, wind shear. Avoid.',vis:'Low visibility: limits visual flying, delays and diversions.',fog:'Fog risk: mainly around sunrise.',wind:'Strong gusts: crosswind limits; helicopters, light aircraft and parachuting most affected.',du:'Heavy dust: visibility can drop fast; engine wear.',rain:'Heavy rain: poor visibility, wet or flooded runway.',cb:'Low cloud: limits visual approaches and low-level flying.'}},
+ ar:{r:'المطر (مم)',r24:'المطر خلال 24 ساعة (مم)',r48:'المطر خلال 48 ساعة (مم)',cbe:'ارتفاع قاعدة السحب، تقديري (نموذج)',cbr:'قاعدة السحب في تقرير المحطة',none:'لا يتوقع سحب منخفضة',nsc:'لا توجد سحب مؤثرة',hz:'المخاطر المؤثرة على الطيران',nohz:'لا توجد مخاطر ظاهرة في بيانات النموذج',
+ h:{ts:'عواصف رعدية: برق ومطبات شديدة وقص رياح. يجب تجنبها.',vis:'انخفاض الرؤية: يقيد الطيران البصري ويسبب التأخير والتحويل.',fog:'خطر الشبورة: غالبًا وقت الشروق.',wind:'هبات قوية: حدود الرياح العرضية، وأكثر ما تؤثر على الهليكوبتر والطائرات الخفيفة والقفز المظلي.',du:'أتربة كثيفة: قد تنخفض الرؤية بسرعة وتؤذي المحركات.',rain:'أمطار غزيرة: ضعف الرؤية وممر مبتل أو مغمور.',cb:'سحب منخفضة: تقيد الاقتراب البصري والطيران المنخفض.'}}};
+const mBase=(m,l)=>{if(!m)return '–';m=m.split(/ (?:TEMPO|BECMG|NOSIG|RMK)/)[0];const c=[...m.matchAll(/ (FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?/g)];
+ return c.length?`<span dir="ltr">${c.map(x=>x[1]+' '+x[2]*100+' ft'+(x[3]?' '+x[3]:'')).join(', ')}</span>`:/ (CAVOK|NSC|NCD|SKC|CLR)/.test(m)?RC[l].nsc:'–'};
+// ponytail: spread x 400 ft is an estimate, only taken in hours with 25%+ low cloud
+const cbEst=(low,t,d)=>{let b=null;(low||[]).forEach((c,i)=>{if(c>=25&&t[i]!=null&&d[i]!=null){const f=Math.max(0,Math.round((t[i]-d[i])*4)*100);b=b==null?f:Math.min(b,f)}});return b};
+const cbText=(b,l)=>b===undefined?'–':b==null?RC[l].none:`<span dir="ltr">${b} ft</span>`;
+const hazards=(o,l)=>{const H=RC[l].h,k=[o.ts&&'ts',o.v!=null&&o.v<5000&&'vis',o.fog&&'fog',o.g>25&&'wind',o.du>=250&&'du',o.rain>=10&&'rain',o.cb!=null&&o.cb<1500&&'cb'].filter(Boolean);
+ return `<p><b>⚠ ${RC[l].hz}:</b> ${k.length?'':RC[l].nohz}</p>${k.length?'<ul>'+k.map(x=>`<li>${H[x]}</li>`).join('')+'</ul>':''}`};
 const G={north:['HEBA','HEAL','HEMM','HEPS'],cairo:['HECA','HESX','HECP'],sinai:['HESH','HETB','HESC','HEAR','HETR'],red:['HEGN','HEMA'],upper:['HELX','HESN','HESG','HEAT','HEBL']};
 const Z={en:{north:'North coast',cairo:'Cairo and Delta',sinai:'Sinai',red:'Red Sea',upper:'Upper Egypt and south',
  now:'What is affecting Egypt: next 24 hours',reg:'By region (civil and military flying)',upw:'Upper winds, maximum next 24 h (direction / knots, model)',jet:'Jet stream: up to {v} kt aloft. Expect possible turbulence near FL300–FL390; check fuel and flight time.',nojet:'No strong jet stream (80 kt or more) at the points checked.',low:'Low-level wind up to {v} kt near 5,000 ft: possible turbulence and wind shear for low flying, helicopters and approach, and raised dust.',nolow:'No strong low-level wind (30 kt or more) at the points checked.',sig:'SIGMET warnings for Cairo FIR',nosig:'No Cairo FIR SIGMET in the last update.',nodata:'Not available. Use the official briefing.',
@@ -126,23 +138,27 @@ function render(){const t=T[lang];document.documentElement.lang=lang;document.do
   if(f){const h=f.hourly,n=h.time.findIndex(x=>x>=f.current.time),s=k=>h[k].slice(Math.max(n,0),Math.max(n,0)+24);
    model={vis:Math.min(...s('visibility')),wind:Math.max(...s('wind_gusts_10m')),ts:s('weather_code').some(c=>c>=95),fog:s('weather_code').some(c=>c==45||c==48)};
    const d=f.daily;rows=d.time.map((day,j)=>{const c=d.weather_code[j],v=d.visibility_min[j],g=d.wind_gusts_10m_max[j],l=judge(v,g,c>=95,c==45||c==48),hp=h.pressure_msl[j*24+12];
-    return `<tr><td>${day.slice(5)}</td><td><b class="${'ryg'[l]}" style="color:#000">${t.L[l]}</b></td><td>${Math.round(v/100)/10} km</td><td>${Math.round(g)} kt</td><td>${Math.round(hp)}</td><td>${Math.round(d.temperature_2m_min[j])}–${Math.round(d.temperature_2m_max[j])}°</td></tr>`}).join('')}
+    return `<tr><td>${day.slice(5)}</td><td><b class="${'ryg'[l]}" style="color:#000">${t.L[l]}</b></td><td>${Math.round(v/100)/10} km</td><td>${Math.round(g)} kt</td><td>${Math.round(hp)}</td><td>${Math.round(d.temperature_2m_min[j])}–${Math.round(d.temperature_2m_max[j])}°</td><td>${d.precipitation_sum?.[j]??'–'}</td></tr>`}).join('')}
   const off=ok?official(o.t):null,src=[off,model].filter(Boolean);
   let l=src.length?Math.min(...src.map(x=>judge(x.vis,x.wind,x.ts,x.fog))):3; if(l==2&&!off)l=3; // never say OK without an official report
   levels[i]=l;
   let tl=src.length?Math.min(...src.map(x=>(x.vis<5000||x.wind>30||x.ts)?0:(x.vis<8000||x.wind>25||x.fog)?1:2)):3; if(tl==2&&!off)tl=3; train[i]=tl;
   const v=Math.min(...src.map(x=>x.vis)),w=Math.max(...src.map(x=>x.wind));
   const why=!src.length?t.err:`${t.now}: ${t.vis} ${v>=9999?'10+':Math.round(v/100)/10} km · ${t.wind} ${Math.round(w)} kt${src.some(x=>x.ts)?' · '+t.ts:''}${src.some(x=>x.fog)?' · '+t.fog:''}`;
-  const du=dust(i),mo=models(i),dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب النموذج (عقدة)','أقصى تركيز للأتربة (ميكروجرام/م³)'];
+  const du=dust(i),mo=models(i),x=RC[lang];let rain=null,cb;
+  if(f){const h=f.hourly,n=Math.max(h.time.findIndex(t=>t>=f.current.time),0),s=k=>(h[k]||[]).slice(n,n+24);if(h.precipitation){rain=Math.round(s('precipitation').reduce((a,b)=>a+(b||0),0)*10)/10;cb=cbEst(s('cloud_cover_low'),s('temperature_2m'),s('dew_point_2m'))}}
+  const obs=ok?o.t.split('\n').find(q=>/^(METAR |SPECI )?HE/.test(q)):null;
+  const wx=`<p>${x.r24}: ${rain??'–'} · ${x.cbe}: ${cbText(cb,lang)} · ${x.cbr}: ${mBase(obs,lang)}</p>`+(src.length?hazards({v,g:w,ts:src.some(q=>q.ts),fog:src.some(q=>q.fog),du,rain,cb},lang):'');
+dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب النموذج (عقدة)','أقصى تركيز للأتربة (ميكروجرام/م³)'];
   tiles[i]=`<a class="${'rygn'[l]}" href="#${a[0]}" onclick="document.getElementById('${a[0]}').open=true"><b>${a[0]}</b><small>${a[lang=='ar'?2:1]}</small><big>${t.L[l]}</big>${src.length?`<small>👁 ${v>=9999?'10+':Math.round(v/100)/10} km · 💨 ${Math.round(w)} kt${f?' · 🌡 '+Math.round(f.current.temperature_2m)+'°':''}</small>`:''}</a>`;
-  return `<details id="${a[0]}" ${open.includes(a[0])?'open':''}><summary><b class="s ${'rygn'[l]}">${t.L[l]}</b>${a[lang=='ar'?2:1]}${lang=='ar'?'، ':', '}${t.cc} (${a[0]})</summary><p>${why}</p>${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th></tr>${rows}</table>`:''}</details>`}).join('');
+  return `<details id="${a[0]}" ${open.includes(a[0])?'open':''}><summary><b class="s ${'rygn'[l]}">${t.L[l]}</b>${a[lang=='ar'?2:1]}${lang=='ar'?'، ':', '}${t.cc} (${a[0]})</summary><p>${why}</p>${wx}${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th><th>${RC[lang].r}</th></tr>${rows}</table>`:''}</details>`}).join('');
  $('tiles').innerHTML=tiles.join('');
  extras(levels);
  today(levels);
  $('layers').innerHTML=['wind','pressure','temp','visibility','satellite'].map((x,i)=>`<a href="#map" onclick="windy('${x}');return false">${(lang=='en'?['Wind','Pressure','Temperature','Visibility','Satellite']:['الرياح','الضغط','الحرارة','الرؤية','الأقمار الصناعية'])[i]}</a>`).join(' · ');
  drawMap(lang,A.map((a,k)=>({lat:a[3],lon:a[4],c:['#ff7a70','#ffd34d','#6fdc8c','#bbb'][levels[k]],html:`<b>${a[lang=='ar'?2:1]}</b> (${a[0]})<br>${T[lang].L[levels[k]]}<br><a href="#d${a[0]}" onclick="const d=document.querySelector('#list details:nth-of-type(${k+1})');d.open=true;d.scrollIntoView()">▼</a>`})))}
 async function load(){
- const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl&daily=weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
+ const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl,precipitation,cloud_cover_low,temperature_2m,dew_point_2m&daily=precipitation_sum,weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
  try{const r=await fetch(u);if(!r.ok)throw 0;F=await r.json();stamp=new Date()}catch(e){F=null}
  try{const r=await fetch('https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/main/metar.txt?'+Date.now());O=r.ok?split(await r.text()):{}}catch(e){O={}}
  render();await Promise.all([loadUp(),loadExtra()]);render()}
