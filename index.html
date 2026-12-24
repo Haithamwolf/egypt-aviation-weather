@@ -42,6 +42,9 @@ function official(txt){ // worst case over raw METAR + TAF lines of one airport
   if(/^\d{4}$/.test(w))vis=Math.min(vis,+w);
   const m=w.match(/^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$/);if(m)wind=Math.max(wind,+(m[2]||m[1]))}
  return {vis,wind,ts:/(^|\s)[+-]?(VC)?TS/.test(txt),fog:/(^|\s)(BC|MI|PR|FZ)?FG(\s|$)/.test(txt)}}
+// newer METARs fetched straight from the browser, so the page does not depend on the GitHub timer
+function mergeLive(O,txt){for(const l of txt.split('\n')){const m=l.match(/^(HE[A-Z]{2}) (\d{6})Z/);if(!m||!fresh(m[2]))continue;const o=O[m[1]]||(O[m[1]]={t:'',obs:null});
+ if(!fresh(o.obs)||m[2]>o.obs){o.t='METAR '+l+'\n'+o.t.replace(/^(METAR |SPECI )?HE[A-Z]{2} \d{6}Z.*\n?/gm,'');o.obs=m[2]}}return O}
 function split(raw){const o={};let id;for(const l of raw.split('\n')){const m=l.match(/^(?:METAR |SPECI )?(?:TAF (?:AMD |COR )?)?(HE[A-Z]{2}) (\d{6})Z/);
  if(m){id=m[1];o[id]=o[id]||{t:'',obs:null};if(!l.startsWith('TAF'))o[id].obs=m[2]}
  if(id&&l.trim())o[id].t+=l+'\n'}return o}
@@ -177,6 +180,7 @@ async function load(){
  const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl,precipitation,cloud_cover_low,temperature_2m,dew_point_2m,wind_speed_10m&daily=precipitation_sum,weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
  try{const r=await fetch(u);if(!r.ok)throw 0;F=await r.json();stamp=new Date()}catch(e){F=null}
  try{const r=await fetch('https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/main/metar.txt?'+Date.now());O=r.ok?split(await r.text()):{}}catch(e){O={}}
+ try{const r=await fetch('https://metar.vatsim.net/'+A.map(a=>a[0]).join(','));if(r.ok)mergeLive(O,await r.text())}catch(e){}
  render();await Promise.all([loadUp(),loadExtra()]);render()}
 $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
 windy('wind');render();load();setInterval(load,9e5);
