@@ -1,0 +1,130 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Egypt Airport Weather | طقس مطارات مصر</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#0b1f3a;color:#eef;padding:12px;max-width:760px;margin:auto}
+button,a{color:#9cf}button{background:none;border:1px solid #9cf;border-radius:6px;padding:6px 14px;float:inline-end}
+details{background:#14305a;border-radius:8px;margin:8px 0;padding:10px}b.s{float:inline-end;border-radius:6px;padding:0 8px;color:#000}
+.r{background:#ff7a70}.y{background:#ffd34d}.g{background:#6fdc8c}.n{background:#bbb}
+table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;border-bottom:1px solid #345;text-align:start}
+.box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}#tiles a{display:block;border-radius:10px;padding:10px;color:#000;text-decoration:none}#tiles big{display:block;font-weight:bold;font-size:1.3em}#tiles small{display:block}pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
+</style>
+<button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="tiles"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
+<div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" loading="lazy" title="Windy map"></iframe>
+
+<script>
+const A=[['HECA','Cairo','القاهرة',30.112,31.397],['HESX','Sphinx, Al Jiza','سفنكس، الجيزة',30.108,30.896],['HECP','Capital, New Cairo','العاصمة، القاهرة الجديدة',30.065,31.84],['HEBA','Alexandria','الإسكندرية',30.932,29.696],['HEAL','El Alamein','العلمين',30.924,28.462],['HEMM','Mersa Matruh','مرسى مطروح',31.324,27.222],['HEGN','Hurghada','الغردقة',27.177,33.797],['HESH','Sharm El Sheikh','شرم الشيخ',27.977,34.395],['HEMA','Marsa Alam','مرسى علم',25.556,34.592],['HELX','Luxor','الأقصر',25.671,32.706],['HESN','Aswan','أسوان',23.961,32.82],['HEBL','Abu Simbel','أبو سمبل',22.376,31.612],['HEAT','Asyut','أسيوط',27.046,31.013],['HESG','Suhaj','سوهاج',26.343,31.743],['HEPS','Port Said','بورسعيد',31.279,32.241],['HEAR','El Arish','العريش',31.055,33.828],['HETR','At Tur','الطور',28.209,33.645],['HETB','Taba','طابا',29.594,34.776],['HESC','Saint Catherine','سانت كاترين',28.684,34.064]];
+const T={en:{h:'Egypt airport weather',note:'Advisory only, not an operational decision. Crosswind and NOTAMs are not checked. The pilot in command and official briefings decide. Limits used: NO-FLY below 1,500 m visibility, over 35 kt or thunderstorm; CAUTION below 5,000 m, over 25 kt or fog.',L:['NO-FLY','CAUTION','OK','NO OFFICIAL REPORT'],upd:'Updated',vis:'Visibility',wind:'Max wind/gust',p:'Pressure',temp:'Temperature',day:'Date',now:'Next 24 h',out:'10-day outlook (model)',mapt:'Live map',err:'Forecast unavailable',noff:'No current official report, forecast only',cc:'Egypt',ts:'thunderstorm',fog:'fog',good:'within limits'},
+ar:{h:'طقس مطارات مصر',note:'للاسترشاد فقط وليس قرارًا تشغيليًا. لم يتم فحص الرياح العرضية أو NOTAM. القرار لقائد الطائرة والنشرات الرسمية. الحدود: لا طيران عند رؤية أقل من 1500 متر أو رياح فوق 35 عقدة أو عواصف رعدية؛ حذر عند رؤية أقل من 5000 متر أو رياح فوق 25 عقدة أو شبورة.',L:['لا طيران','حذر','مناسب','لا يوجد تقرير رسمي'],upd:'آخر تحديث',vis:'الرؤية',wind:'أقصى رياح',p:'الضغط',temp:'الحرارة',day:'التاريخ',now:'الـ24 ساعة القادمة',out:'توقعات 10 أيام (نموذج)',mapt:'خريطة حية',err:'التوقعات غير متاحة',noff:'لا يوجد تقرير رسمي حالي، توقعات فقط',cc:'مصر',ts:'عواصف رعدية',fog:'شبورة',good:'ضمن الحدود'}};
+// level: 0 no-fly, 1 caution, 2 ok
+function judge(vis,wind,ts,fog){return (vis<1500||wind>35||ts)?0:(vis<5000||wind>25||fog)?1:2}
+function official(txt){ // worst case over raw METAR + TAF lines of one airport
+ let vis=9999,wind=0;
+ for(const w of txt.split(/\s+/)){
+  if(/^\d{4}$/.test(w))vis=Math.min(vis,+w);
+  const m=w.match(/^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$/);if(m)wind=Math.max(wind,+(m[2]||m[1]))}
+ return {vis,wind,ts:/(^|\s)[+-]?(VC)?TS/.test(txt),fog:/(^|\s)(BC|MI|PR|FZ)?FG(\s|$)/.test(txt)}}
+function split(raw){const o={};let id;for(const l of raw.split('\n')){const m=l.match(/^(?:METAR |SPECI )?(?:TAF (?:AMD |COR )?)?(HE[A-Z]{2}) (\d{6})Z/);
+ if(m){id=m[1];o[id]=o[id]||{t:'',obs:null};if(!l.startsWith('TAF'))o[id].obs=m[2]}
+ if(id&&l.trim())o[id].t+=l+'\n'}return o}
+function fresh(ddhhmm,now=new Date()){if(!ddhhmm)return false;const d=new Date(now);d.setUTCDate(+ddhhmm.slice(0,2));d.setUTCHours(+ddhhmm.slice(2,4),+ddhhmm.slice(4),0,0);
+ const age=(now-d)/36e5;return age>-1&&age<2}
+
+// Measured from METAR reports 2023-2025 (Iowa Environmental Mesonet): [ICAO, days/year with visibility under 1500 m, % of hours under 5 km Jan..Dec, peak dust month index, % of hours with dust that month]
+const C=[['HESX',34,[12.5,6.5,4.3,2.2,1.4,4,4.6,2.6,3.5,9.1,12,11],11,0.1],['HEBA',15.7,[5.2,3.7,4.1,4.4,3.3,.6,1.3,.5,3.1,2.3,2.6,2.8],4,2.1],['HECA',15.3,[20.3,9.4,6.7,3.9,3.8,4.2,7.3,1.8,5.3,9.8,16.5,19.9],4,1.8],['HEAT',7.3,[1.9,.4,.4,1.8,2.2,.7,0,.2,.2,.5,1.2,2.8],4,2.4],['HESN',6.3,[.1,.5,2.4,3,1.3,2.1,.7,3.7,.5,.1,.7,0],3,3.8],['HEAL',5,[4.3,1.5,4.2,1.6,7.5,.6,1.6,0,0,.9,2.1,.8],4,7.8],['HEBL',4.7,[0,.8,2.1,3.9,1.4,.6,3.7,3.7,1.1,0,1,.3],3,4.5],['HEPS',3.7,[1.3,1,.3,.2,.4,0,.1,0,.2,0,.9,1.3],4,.4],['HEMM',3.3,[.1,.5,1.1,1.1,1.9,1.2,.4,0,.4,.3,1,1.4],4,2.5],['HELX',3.3,[2.3,1.5,2.7,3.8,1.9,1.6,0,.2,.3,.1,1.1,.4],3,2.3],['HEMA',2.3,[.4,0,.4,.8,2,1.1,.1,.4,.3,.1,.8,.1],4,2.1],['HEGN',1.3,[.2,.6,1.6,3,3.1,1.7,0,.2,1.7,0,.7,.1],4,3.1],['HESH',1.3,[.1,.7,1.3,1.6,3.9,.7,.1,.3,.9,0,.1,.1],4,3.3],['HESG',1.3,[.6,.2,1.1,2.1,1,1.3,0,0,0,0,0,.7],3,1.8],['HEAR',1,[2.9,1,2.6,.9,2.7,1.7,0,0,0,0,1.3,1.4],4,1.6]];
+const M={en:'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),ar:'يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر'.split(' ')};
+const S={en:{by:'Created and monitored by Colonel Pilot Haitham Adel (عقيد طيار هيثم عادل). Personal initiative, not an official body.',sum:'Summary now',season:'This season',full:'Full study: Egypt aviation weather',
+ sec:[['Fog and mist','The main winter risk, mostly near sunrise. In the 2023–2025 reports Sphinx, Alexandria and Cairo had the most low-visibility days. Cairo and Sphinx are worst from November to January, roughly 06:00–09:00.'],
+ ['Dust and khamsin','Mostly March to May, when lows moving east across the desert raise hot, dusty winds. Dust reports peak in April and May at most airports.'],
+ ['Wind','Strong winds (over 25 kt) are uncommon in the reports, and show up most on the Red Sea (Marsa Alam, Hurghada) from spring to summer. Crosswind depends on the runway and is not analysed here.'],
+ ['Pressure patterns','Winter: Mediterranean lows bring wind and rain to the north coast. Spring: khamsin lows bring dust and heat. Autumn: the Red Sea trough can trigger thunderstorms and floods. Summer: steady northerlies between high pressure to the northwest and low pressure to the east.'],
+ ['Temperature','Summer heat, above all in Upper Egypt, lengthens take-off distance and limits payload. Check aircraft performance charts.']],
+ tbl:'Measured record, 2023–2025',days:'Days/yr under 1500 m',low:'% of hours under 5 km, by month',dust:'Dust peak',ap:'Airport',lim:'Limits of this study: three years only; some airports report fewer hours (Sphinx, El Alamein, El Arish); Taba has too little data and is left out; it is a statistical record, not a forecast.',src:'Sources'},
+ar:{by:'إنشاء ومتابعة: عقيد طيار هيثم عادل. مبادرة شخصية وليست جهة رسمية.',sum:'الملخص الآن',season:'هذا الموسم',full:'الدراسة الكاملة: طقس الطيران في مصر',
+ sec:[['الشبورة والضباب','الخطر الرئيسي في الشتاء، وأغلبه وقت الشروق. في تقارير 2023–2025 كانت مطارات سفنكس والإسكندرية والقاهرة الأكثر في أيام الرؤية المنخفضة. القاهرة وسفنكس أسوأ من نوفمبر إلى يناير، تقريبًا من 6 إلى 9 صباحًا.'],
+ ['الأتربة والخماسين','غالبًا من مارس إلى مايو، مع مرور المنخفضات الجوية شرقًا عبر الصحراء فتثير رياحًا حارة محملة بالأتربة. ذروة تقارير الأتربة في أبريل ومايو في معظم المطارات.'],
+ ['الرياح','الرياح القوية (فوق 25 عقدة) قليلة في التقارير، وأكثرها على البحر الأحمر (مرسى علم والغردقة) في الربيع والصيف. الرياح العرضية تعتمد على اتجاه الممر ولم يتم تحليلها.'],
+ ['أنظمة الضغط','الشتاء: منخفضات البحر المتوسط تجلب الرياح والأمطار للساحل الشمالي. الربيع: منخفضات الخماسين تجلب الأتربة والحرارة. الخريف: منخفض البحر الأحمر قد يسبب عواصف رعدية وسيول. الصيف: رياح شمالية منتظمة بين ضغط مرتفع في الشمال الغربي ومنخفض في الشرق.'],
+ ['الحرارة','حرارة الصيف، خاصة في الصعيد، تزيد مسافة الإقلاع وتقلل الحمولة. راجع جداول أداء الطائرة.']],
+ tbl:'السجل المقاس 2023–2025',days:'أيام/سنة أقل من 1500 م',low:'نسبة الساعات ذات الرؤية أقل من 5 كم حسب الشهر',dust:'ذروة الأتربة',ap:'المطار',lim:'حدود الدراسة: ثلاث سنوات فقط؛ بعض المطارات تقاريرها أقل (سفنكس والعلمين والعريش)؛ بيانات طابا غير كافية فتم استبعادها؛ وهي سجل إحصائي وليست توقعًا.',src:'المصادر'}};
+const SRC=[['Egyptian Meteorological Authority (official)','https://ema.gov.eg/'],['Open-Meteo air quality (dust)','https://open-meteo.com/en/docs/air-quality-api'],['NOAA Aviation Weather (METAR/TAF)','https://aviationweather.gov/'],['Iowa Environmental Mesonet: METAR archive','https://mesonet.agron.iastate.edu/request/download.phtml'],['Open-Meteo forecast','https://open-meteo.com/'],['Windy map','https://www.windy.com/'],['SKYbrary: Khamsin','https://skybrary.aero/articles/khamsin'],['Sayad & Morsy 2019: fog at Borg El Arab','https://bibliotheque.meteo.fr/pub/DOC00046957-possible-mechanisms-for-fog-formation-over-borg-ar.html'],['Cairo airport fog study (preprint, not peer reviewed)','https://www.researchsquare.com/article/rs-10329599']];
+function extras(levels){const s=S[lang],t=T[lang],m=new Date().getMonth(),name=id=>A.find(a=>a[0]==id)[lang=='ar'?2:1]+' ('+id+')';
+ $('by').textContent=s.by;
+ const top=[...C].sort((a,b)=>b[2][m]-a[2][m]).slice(0,3);
+ $('sum').innerHTML=`<h3>${s.sum}</h3>`+[0,1,2,3].map(l=>{const x=levels.map((v,i)=>v==l?name(A[i][0]):0).filter(Boolean);return x.length?`<p><b class="${'rygn'[l]}" style="color:#000;padding:0 6px">${t.L[l]} ${x.length}</b> ${l==2?'':x.join('، ')}</p>`:''}).join('')+
+  `<p>${s.season} (${M[lang][m]}): ${s.low.split(',')[0]} – ${top.map(c=>name(c[0])+' '+c[2][m]+'%').join(' · ')}</p>`;
+ if($('study').lang==lang)return; $('study').lang=lang;
+ $('study').innerHTML=`<details><summary><b>${s.full}</b></summary>${s.sec.map(x=>`<h4>${x[0]}</h4><p>${x[1]}</p>`).join('')}<h4>${s.tbl}</h4><p>${s.low}</p><div class="scroll"><table><tr><th>${s.ap}</th><th>${s.days}</th>${M[lang].map(x=>`<th>${x.slice(0,lang=='ar'?9:3)}</th>`).join('')}<th>${s.dust}</th></tr>${C.map(c=>`<tr><td>${name(c[0])}</td><td>${c[1]}</td>${c[2].map(v=>`<td>${v}</td>`).join('')}<td>${M[lang][c[3]]} ${c[4]}%</td></tr>`).join('')}</table></div><p><small>${s.lim}</small></p><h4>${s.src}</h4><ul>${SRC.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join('')}</ul></details>`}
+
+const P=[[850,'5,000 ft'],[700,'FL100'],[500,'FL180'],[300,'FL300'],[250,'FL340'],[200,'FL390']];
+const U=[['Cairo','القاهرة',30.12,31.41],['North coast','الساحل الشمالي',31.33,27.22],['Sinai / Red Sea','سيناء والبحر الأحمر',27.98,34.39],['Upper Egypt','الصعيد',23.96,32.82]];
+const G={north:['HEBA','HEAL','HEMM','HEPS'],cairo:['HECA','HESX','HECP'],sinai:['HESH','HETB','HESC','HEAR','HETR'],red:['HEGN','HEMA'],upper:['HELX','HESN','HESG','HEAT','HEBL']};
+const Z={en:{north:'North coast',cairo:'Cairo and Delta',sinai:'Sinai',red:'Red Sea',upper:'Upper Egypt and south',
+ now:'What is affecting Egypt: next 24 hours',reg:'By region (civil and military flying)',upw:'Upper winds, maximum next 24 h (direction / knots, model)',jet:'Jet stream: up to {v} kt aloft. Expect possible turbulence near FL300–FL390; check fuel and flight time.',nojet:'No strong jet stream (80 kt or more) at the points checked.',low:'Low-level wind up to {v} kt near 5,000 ft: possible turbulence and wind shear for low flying, helicopters and approach, and raised dust.',nolow:'No strong low-level wind (30 kt or more) at the points checked.',sig:'SIGMET warnings for Cairo FIR',nosig:'No Cairo FIR SIGMET in the last update.',nodata:'Not available. Use the official briefing.',
+ ch:'Official forecast charts (WAFS, via NOAA)',wc:'Upper wind and temperature, Europe–Africa',sm:'Significant weather, mid level (FL100–450), Middle East',sh:'Significant weather, high level, Europe–Africa',lv:'Level',hr:'Hours ahead',open:'Open full size',
+ study:'How to read the charts, and how weather affects flying',
+ rows:[['Wind barbs','Point to where the wind comes from. Short line 5 kt, long line 10 kt, triangle 50 kt. The number beside is temperature in °C (negative unless marked PS).'],['Cloud scallops','Area of significant cloud. CB = thunderstorm cloud; ISOL isolated, OCNL occasional, FRQ frequent; EMBD hidden inside other cloud.'],['Dashed area with chevrons','Turbulence (CAT). One chevron moderate, two severe. Numbers show base and top in flight levels; XXX means outside the chart limits.'],['Thick arrow line','Jet stream core, with its speed and flight level.'],['Triangle and semicircle lines','Cold and warm fronts, with movement in knots.'],['Icing symbols','Moderate or severe ice in cloud.'],['METAR / TAF','METAR is the observed weather; TAF is the airport forecast. CAVOK: visibility and cloud fine. FG fog, BR mist, HZ haze, DU/SA dust or sand, TS thunderstorm, G gust. TEMPO temporary, BECMG changing, PROB probability.']],
+ fx:[['Low visibility (fog, dust)','Delays departures and arrivals, may force diversion and extra fuel. Stops or limits visual flying, low-level training, formation, air-to-ground and parachute work.'],['Strong or gusty wind','Crosswind may exceed aircraft limits. Affects helicopters, light and training aircraft and parachute dropping most.'],['Turbulence and jet stream','Affects cruise comfort and safety, air refuelling and high-level formation. Head or tail wind changes fuel and time.'],['Thunderstorm (CB)','Avoid. Hail, lightning, wind shear and heavy rain.'],['Icing','Avoid or use anti-ice; serious for aircraft without it, including many helicopters and drones.'],['High temperature','Longer take-off run and less payload, especially in the south.']],note:'This is general weather information, not an operating decision. Aircraft, unit and company limits decide.'},
+ar:{north:'الساحل الشمالي',cairo:'القاهرة والدلتا',sinai:'سيناء',red:'البحر الأحمر',upper:'الصعيد والجنوب',
+ now:'ما يؤثر على مصر: خلال 24 ساعة',reg:'حسب المنطقة (الطيران المدني والعسكري)',upw:'الرياح العليا، أقصى قيمة خلال 24 ساعة (اتجاه / عقدة، من النموذج)',jet:'التيار النفاث: حتى {v} عقدة. احتمال مطبات هوائية بين FL300 وFL390؛ راجع الوقود وزمن الرحلة.',nojet:'لا يوجد تيار نفاث قوي (80 عقدة أو أكثر) في النقاط المحسوبة.',low:'رياح منخفضة المستوى حتى {v} عقدة قرب 5000 قدم: احتمال مطبات وقص رياح للطيران المنخفض والهليكوبتر والاقتراب، وإثارة أتربة.',nolow:'لا توجد رياح منخفضة المستوى قوية (30 عقدة أو أكثر) في النقاط المحسوبة.',sig:'تحذيرات SIGMET لإقليم القاهرة',nosig:'لا يوجد SIGMET لإقليم القاهرة في آخر تحديث.',nodata:'غير متاح. ارجع للإفادة الجوية الرسمية.',
+ ch:'خرائط التنبؤ الرسمية (WAFS عن طريق NOAA)',wc:'رياح وحرارة طبقات الجو العليا، أوروبا وأفريقيا',sm:'خريطة الطقس الهام، المستوى المتوسط (FL100–450)، الشرق الأوسط',sh:'خريطة الطقس الهام، المستوى العالي، أوروبا وأفريقيا',lv:'المستوى',hr:'بعد (ساعة)',open:'فتح بالحجم الكامل',
+ study:'كيف تقرأ الخرائط، وكيف يؤثر الطقس على الطيران',
+ rows:[['أسهم الرياح','تشير إلى الجهة القادمة منها الرياح. الخط القصير 5 عقد، الطويل 10، المثلث 50. الرقم بجوارها درجة الحرارة المئوية (سالبة ما لم تُكتب PS).'],['الخط المموج (السحب)','منطقة سحب هامة. CB سحب رعدية؛ ISOL منعزلة، OCNL متفرقة، FRQ متكررة؛ EMBD مختفية داخل سحب أخرى.'],['منطقة متقطعة بعلامة ^','مطبات هوائية صافية (CAT). علامة واحدة متوسطة، علامتان شديدة. الأرقام هي القاعدة والقمة بمستويات الطيران؛ XXX خارج حدود الخريطة.'],['الخط السميك بسهم','محور التيار النفاث مع سرعته ومستواه.'],['خطوط المثلثات وأنصاف الدوائر','الجبهات الباردة والدافئة مع سرعة حركتها بالعقدة.'],['رموز التثليج','تكون ثلج متوسط أو شديد داخل السحب.'],['METAR / TAF','METAR رصد الطقس الفعلي، وTAF تنبؤ المطار. CAVOK رؤية وسحب مناسبة. FG ضباب، BR شبورة، HZ عوالق، DU/SA أتربة أو رمال، TS رعد، G هبات. TEMPO مؤقتًا، BECMG يتغير إلى، PROB احتمال.']],
+ fx:[['انخفاض الرؤية (شبورة، أتربة)','تأخير الإقلاع والهبوط، واحتمال التحويل لمطار بديل ووقود إضافي. يوقف أو يقيد الطيران البصري والتدريب المنخفض والتشكيلات ورمي الأهداف الأرضية والقفز المظلي.'],['رياح قوية أو هبات','قد تتجاوز الرياح العرضية حدود الطائرة. أكثر تأثيرًا على الهليكوبتر والطائرات الخفيفة وطائرات التدريب والقفز المظلي.'],['المطبات والتيار النفاث','تؤثر على سلامة وراحة الطيران، والتزود بالوقود جوًا والتشكيلات العالية. الرياح المواجهة أو الخلفية تغير الوقود والزمن.'],['العواصف الرعدية (CB)','يجب تجنبها: برد وبرق وقص رياح وأمطار غزيرة.'],['التثليج','تجنبه أو استخدم مانع التثليج؛ خطير على الطائرات غير المجهزة ومنها كثير من الهليكوبتر والطائرات بدون طيار.'],['الحرارة المرتفعة','تزيد مسافة الإقلاع وتقلل الحمولة، خاصة في الجنوب.']],note:'هذه معلومات طقس عامة وليست قرار تشغيل. القرار حسب حدود الطائرة والوحدة والشركة.'}};
+let up=null,sig=null;
+async function loadUp(){
+ try{up=await(await fetch('https://api.open-meteo.com/v1/forecast?latitude='+U.map(u=>u[2])+'&longitude='+U.map(u=>u[3])+'&hourly='+P.flatMap(p=>[`wind_speed_${p[0]}hPa`,`wind_direction_${p[0]}hPa`])+'&wind_speed_unit=kn&forecast_hours=24')).json();if(!up[0]?.hourly?.wind_speed_850hPa)up=null}catch(e){up=null}
+ try{const r=await fetch('https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/main/sigmet.txt?'+Date.now());sig=r.ok?await r.text():null}catch(e){sig=null}
+}
+function today(levels){const z=Z[lang],t=T[lang],esc=x=>x.replace(/[&<]/g,c=>c=='&'?'&amp;':'&lt;');
+ const regs=Object.entries(G).map(([k,ids])=>{const v=levels.filter((l,i)=>ids.includes(A[i][0])&&l<3);const l=v.length?Math.min(...v):3;return `<tr><td>${z[k]}</td><td class="${'rygn'[l]}" style="color:#000">${t.L[l]}</td></tr>`}).join('');
+ let w=`<p>${z.nodata}</p>`;
+ if(up){let jet=0,low=0;const max=(i,p)=>{const h=up[i].hourly,a=h[`wind_speed_${p}hPa`];let j=0;a.forEach((v,k)=>{if(v>a[j])j=k});return [Math.round(a[j]),h[`wind_direction_${p}hPa`][j]]};
+  const rows=P.map(([p,n])=>`<tr><td>${n}</td>${U.map((u,i)=>{const[v,d]=max(i,p);if(p<=300)jet=Math.max(jet,v);if(p==850)low=Math.max(low,v);return `<td dir="ltr">${String(Math.round(d)).padStart(3,'0')}° / ${v}</td>`}).join('')}</tr>`).join('');
+  w=`<p>${jet>=80?z.jet.replace('{v}',jet):z.nojet}</p><p>${low>=30?z.low.replace('{v}',low):z.nolow}</p><h4>${z.upw}</h4><div class="scroll"><table><tr><th></th>${U.map(u=>`<th>${u[lang=='ar'?1:0]}</th>`).join('')}</tr>${rows}</table></div>`}
+ $('today').innerHTML=`<div class="box"><h3>${z.now}</h3>${w}<h4>${z.reg}</h4><table>${regs}</table><h4>${z.sig}</h4>${sig==null?`<p>${z.nodata}</p>`:sig.trim()?`<pre dir="ltr">${esc(sig)}</pre>`:`<p>${z.nosig}</p>`}<p><small>${z.note}</small></p></div>`;
+ if($('charts').lang==lang)return; $('charts').lang=lang;
+ const F='https://aviationweather.gov/data/products/fax/',d=new Date().toISOString().slice(0,13),img=(id,n,src)=>`<h4>${n}</h4><a id="${id}a" href="${src}?${d}" target="_blank" rel="noopener"><img id="${id}" loading="lazy" alt="${n}" src="${src}?${d}"></a>`;
+ const tables=(a)=>`<table>${a.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table>`;
+ $('charts').innerHTML=`<details open><summary><b>${z.ch}</b></summary><p>${z.lv} <select id="lv">${['050','100','180','240','300','340','390'].map(x=>`<option value="${x}"${x=='300'?' selected':''}>FL${x}</option>`).join('')}</select> ${z.hr} <select id="hr">${['06','12','18','24','30','36'].map(x=>`<option>${x}</option>`).join('')}</select></p>${img('wc',z.wc,F+'F06_wind_300_c.gif')}${img('sm',z.sm,F+'F24_sigwx_mid_mea.gif')}${img('sh',z.sh,F+'F24_sigwx_hi_c.gif')}</details><details><summary><b>${z.study}</b></summary>${tables(z.rows)}<br>${tables(z.fx)}<p><small>${z.note}</small></p></details>`;
+ $('lv').onchange=$('hr').onchange=()=>{$('wc').src=$('wca').href=`${F}F${$('hr').value}_wind_${$('lv').value}_c.gif?${d}`};}
+let lang='en',F=null,O={},stamp,MD=null,D=null;
+async function loadExtra(){const q='latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&forecast_hours=24';
+ const j=async u=>{try{const r=await fetch(u);const x=await r.json();return x[0]?.hourly?x:null}catch(e){return null}};
+ MD=await j('https://api.open-meteo.com/v1/forecast?'+q+'&hourly=wind_gusts_10m&wind_speed_unit=kn&models=ecmwf_ifs025,gfs_seamless,icon_seamless');
+ D=await j('https://air-quality-api.open-meteo.com/v1/air-quality?'+q+'&hourly=dust');}
+const top1=a=>{a=(a||[]).filter(x=>x!=null);return a.length?Math.round(Math.max(...a)):null};
+const models=i=>MD?[['ecmwf_ifs025','ECMWF'],['gfs_seamless','GFS'],['icon_seamless','ICON']].map(([k,n])=>[n,top1(MD[i].hourly['wind_gusts_10m_'+k])]).filter(x=>x[1]!=null).map(x=>x[0]+' '+x[1]).join(' · '):'';
+const dust=i=>D?top1(D[i].hourly.dust):null;
+const $=i=>document.getElementById(i);
+function windy(layer){$('map').src='https://embed.windy.com/embed2.html?lat=27&lon=31&zoom=5&level=surface&overlay='+layer+'&metricWind=kt&metricTemp=%C2%B0C'}
+function render(){const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
+ $('lang').textContent=lang=='en'?'العربية':'English';$('h').textContent=t.h;$('note').textContent=t.note;$('mapt').textContent=t.mapt;
+ $('upd').textContent=stamp?t.upd+': '+stamp.toLocaleString(lang=='ar'?'ar-EG':'en-GB',{timeZone:'Africa/Cairo'}):'';
+ const open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
+ const levels=[],tiles=[];
+ $('list').innerHTML=A.map((a,i)=>{const f=F&&F[i],o=O[a[0]],ok=o&&fresh(o.obs);
+  let rows='',model=null;
+  if(f){const h=f.hourly,n=h.time.findIndex(x=>x>=f.current.time),s=k=>h[k].slice(Math.max(n,0),Math.max(n,0)+24);
+   model={vis:Math.min(...s('visibility')),wind:Math.max(...s('wind_gusts_10m')),ts:s('weather_code').some(c=>c>=95),fog:s('weather_code').some(c=>c==45||c==48)};
+   const d=f.daily;rows=d.time.map((day,j)=>{const c=d.weather_code[j],v=d.visibility_min[j],g=d.wind_gusts_10m_max[j],l=judge(v,g,c>=95,c==45||c==48),hp=h.pressure_msl[j*24+12];
+    return `<tr><td>${day.slice(5)}</td><td><b class="${'ryg'[l]}" style="color:#000">${t.L[l]}</b></td><td>${Math.round(v/100)/10} km</td><td>${Math.round(g)} kt</td><td>${Math.round(hp)}</td><td>${Math.round(d.temperature_2m_min[j])}–${Math.round(d.temperature_2m_max[j])}°</td></tr>`}).join('')}
+  const off=ok?official(o.t):null,src=[off,model].filter(Boolean);
+  let l=src.length?Math.min(...src.map(x=>judge(x.vis,x.wind,x.ts,x.fog))):3; if(l==2&&!off)l=3; // never say OK without an official report
+  levels[i]=l;
+  const v=Math.min(...src.map(x=>x.vis)),w=Math.max(...src.map(x=>x.wind));
+  const why=!src.length?t.err:`${t.now}: ${t.vis} ${v>=9999?'10+':Math.round(v/100)/10} km · ${t.wind} ${Math.round(w)} kt${src.some(x=>x.ts)?' · '+t.ts:''}${src.some(x=>x.fog)?' · '+t.fog:''}`;
+  const du=dust(i),mo=models(i),dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب النموذج (عقدة)','أقصى تركيز للأتربة (ميكروجرام/م³)'];
+  tiles[i]=`<a class="${'rygn'[l]}" href="#${a[0]}" onclick="document.getElementById('${a[0]}').open=true"><b>${a[0]}</b><small>${a[lang=='ar'?2:1]}</small><big>${t.L[l]}</big>${src.length?`<small>👁 ${v>=9999?'10+':Math.round(v/100)/10} km · 💨 ${Math.round(w)} kt${f?' · 🌡 '+Math.round(f.current.temperature_2m)+'°':''}</small>`:''}</a>`;
+  return `<details id="${a[0]}" ${open.includes(a[0])?'open':''}><summary><b class="s ${'rygn'[l]}">${t.L[l]}</b>${a[lang=='ar'?2:1]}${lang=='ar'?'، ':', '}${t.cc} (${a[0]})</summary><p>${why}</p>${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th></tr>${rows}</table>`:''}</details>`}).join('');
+ $('tiles').innerHTML=tiles.join('');
+ extras(levels);
+ today(levels);
+ $('layers').innerHTML=['wind','pressure','temp','visibility','satellite'].map((x,i)=>`<a href="#map" onclick="windy('${x}');return false">${(lang=='en'?['Wind','Pressure','Temperature','Visibility','Satellite']:['الرياح','الضغط','الحرارة','الرؤية','الأقمار الصناعية'])[i]}</a>`).join(' · ')}
+async function load(){
+ const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl&daily=weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
+ try{const r=await fetch(u);if(!r.ok)throw 0;F=await r.json();stamp=new Date()}catch(e){F=null}
+ try{const r=await fetch('https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/main/metar.txt?'+Date.now());O=r.ok?split(await r.text()):{}}catch(e){O={}}
+ render();await Promise.all([loadUp(),loadExtra()]);render()}
+$('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
+windy('wind');render();load();setInterval(load,9e5);
+</script></html>
