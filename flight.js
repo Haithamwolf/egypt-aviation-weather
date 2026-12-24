@@ -114,3 +114,8 @@ if(best){fix.push({id:best.id,p:best.p,awy:'DCT',leg:gc(prev,best.p).nm,vor:1});
 if(!added)return SR;
 const last=gc(prev,B).nm,nm=fix.reduce((s,f)=>s+f.leg,0)+last,str=[];fix.forEach((f,i)=>{if(f.vor)str.push('DCT',f.id);else if(!(fix[i+1]&&!fix[i+1].vor&&fix[i+1].awy===f.awy))str.push(f.awy,f.id)});
 return {...SR,fix,nm,last,str:str.join(' ')+' DCT',added,egypt:SR.fix.length?SR.fix[SR.fix.length-1].id:null}}
+const chartXY=p=>[400+p[1]*11.43,1325-655.1*Math.asinh(Math.tan(p[0]*Math.PI/180))];
+const onChart=pts=>pts.every(p=>p[1]>-34&&p[1]<69&&p[0]>-35&&p[0]<72);
+function sigwxSvg(src,line,marks){const xy=p=>chartXY(p).map(v=>v.toFixed(1)).join(','),pl=line.map(xy).join(' '),
+lab=([p,t],big)=>{const [x,y]=chartXY(p);return `<circle cx="${x}" cy="${y}" r="${big?8:5}" fill="#d6006c"/><text x="${x+9}" y="${y-5}" font-size="${big?26:18}" font-weight="700" fill="#d6006c" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text>`};
+return `<svg class="chart" viewBox="0 0 1426 1897" style="width:100%;background:#fff" role="img" aria-label="Significant weather chart with route"><image href="${src}" width="1426" height="1897"/><polyline points="${pl}" fill="none" stroke="#fff" stroke-width="10"/><polyline points="${pl}" fill="none" stroke="#d6006c" stroke-width="5"/>${marks.filter((m,i)=>{if(m[2])return true;const [x,y]=chartXY(m[0]);const near=q=>{const [a,b]=chartXY(q[0]);return Math.hypot(a-x,b-y)<34};return !marks.some((q,j)=>j!==i&&(q[2]||j<i)&&near(q))}).map(m=>lab(m,m[2])).join('')}</svg>`}
