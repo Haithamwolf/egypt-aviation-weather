@@ -103,3 +103,14 @@ return {fl,L,min,ice,score:min*(1+low+(ice?0.1:0))}}).filter(Boolean).sort((a,b)
 function vfrLevels(mc,floor,ceil,heli){const all=heli?[500,1000,1500,2000,2500,3000]:[1500,2500];for(let f=mc<180?3500:4500;f<=14500;f+=2000)all.push(f);return all.filter(f=>f>=floor&&f<=ceil).slice(0,heli?5:4).map(f=>f/100)}
 const vfrState=(vis,base)=>vis==null?null:vis<5000||(base!=null&&base<1500)?['Below VFR','#ff5a50']:vis<8000||(base!=null&&base<2500)?['Marginal','#ffe14d']:['VFR','#3ecf6a'];
 function fuel(burn,trip,alt,vfr,heli){const res=heli?(vfr?20:30):(vfr?30:45),kg=m=>Math.round(burn*m/60),r={taxi:kg(5),trip:kg(trip),cont:kg(trip*0.05),alt:kg(alt),res:kg(res),resMin:res};r.total=r.taxi+r.trip+r.cont+r.alt+r.res;return r}
+function extendRoute(SR,vors,A,B){
+const fix=SR.fix.slice(),from=fix.length?fix[fix.length-1].p:A,D=gc(from,B).nm;if(D<=350)return SR;
+const line=along([from,B],Math.ceil(D/20)+1),n=Math.round(D/250),used=new Set(fix.map(f=>f.id));let prev=from,at=0,added=0;
+for(let k=1;k<n;k++){const want=D*k/n;let best=null;
+for(const v of vors){const p=[v[1],v[2]];if(used.has(v[0])||Math.abs(p[0]-from[0])>90||gc(from,p).nm>D)continue;
+let off=1e9,x=0;for(const q of line){if(Math.abs(q.p[0]-p[0])*60>60)continue;const d=gc(q.p,p).nm;if(d<off){off=d;x=q.x}}
+if(off<=60&&Math.abs(x-want)<=110&&x>at+60&&D-x>60){const s=Math.abs(x-want)+2*off;if(!best||s<best.s)best={s,x,p,id:v[0]}}}
+if(best){fix.push({id:best.id,p:best.p,awy:'DCT',leg:gc(prev,best.p).nm,vor:1});used.add(best.id);prev=best.p;at=best.x;added++}}
+if(!added)return SR;
+const last=gc(prev,B).nm,nm=fix.reduce((s,f)=>s+f.leg,0)+last,str=[];fix.forEach((f,i)=>{if(f.vor)str.push('DCT',f.id);else if(!(fix[i+1]&&!fix[i+1].vor&&fix[i+1].awy===f.awy))str.push(f.awy,f.id)});
+return {...SR,fix,nm,last,str:str.join(' ')+' DCT',added,egypt:SR.fix.length?SR.fix[SR.fix.length-1].id:null}}
