@@ -1,0 +1,24 @@
+name: notams
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+concurrency: notams
+permissions:
+  contents: write
+jobs:
+  notams:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q solace-pubsubplus
+      - run: python notam.py
+        env:
+          SWIM_URL: ${{ secrets.SWIM_URL }}
+          SWIM_VPN: ${{ secrets.SWIM_VPN }}
+          SWIM_QUEUE: ${{ secrets.SWIM_QUEUE }}
+          SWIM_USER: ${{ secrets.SWIM_USER }}
+          SWIM_PASS: ${{ secrets.SWIM_PASS }}
