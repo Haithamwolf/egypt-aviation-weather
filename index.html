@@ -8,7 +8,7 @@ details{background:#14305a;border-radius:8px;margin:8px 0;padding:10px}b.s{float
 table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;border-bottom:1px solid #345;text-align:start}
 .box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}#tiles a{display:block;border-radius:10px;padding:10px;color:#000;text-decoration:none}#tiles big{display:block;font-weight:bold;font-size:1.3em}#tiles small{display:block}pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
 </style>
-<button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="days" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="tiles"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
+<button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><h2 id="h"></h2><p id="by"></p><div id="days" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="tiles"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" loading="lazy" title="Windy map"></iframe>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -21,7 +21,7 @@ function drawMap(lang,points){const box=document.getElementById('mapbox');if(!bo
  const vis=v=>v==null?'–':v>=10000?'10+':(v/1000).toFixed(1),r=v=>v==null?'–':Math.round(v);
  if(!MAP){box.innerHTML='<h3></h3><div style="height:440px;border-radius:8px;direction:ltr"></div>';
   MAP=L.map(box.lastChild).setView([27,30.8],5);
-  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(MAP),str=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap, © CARTO'});
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}).addTo(MAP),str=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Map © Esri'});
   L.control.layers({'🛰 قمر صناعي / Satellite':sat,'🗺 خريطة / Map':str},null,{collapsed:false}).addTo(MAP);
   MARKS=L.layerGroup().addTo(MAP);
   MAP.on('click',async e=>{const q=MAP.tt,ll=e.latlng.wrap(),pop=L.popup().setLatLng(e.latlng).setContent(q.w).openOn(MAP);
@@ -243,4 +243,5 @@ async function load(){
 $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
 windy('wind');render();load();setInterval(load,9e5);
 </script><script data-goatcounter="https://egyptweather.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style>@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}button,.leaflet-container,#mapbox{display:none!important}details,table,svg{break-inside:avoid}}</style>
 </html>
