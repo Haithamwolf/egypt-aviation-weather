@@ -42,7 +42,7 @@ if(typeof module!=='undefined')module.exports=VIS;
 const real=window.fetch.bind(window),FRESH=30*60e3,STALE=3*3600e3;let bar;
 const say=t=>{if(!bar){bar=document.createElement('div');bar.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#ffd34d;color:#000;border-radius:8px;padding:8px;text-align:center;font-size:14px';document.body.append(bar)}bar.textContent=t;bar.hidden=!t};
 // Backup: our own copy of NOAA GFS (public domain), refreshed every 6 hours, answered in the same shape as Open-Meteo
-const WX='https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/',SOURCES={gfs:{dir:''},ecmwf:{dir:'ecmwf/'},ukmo:{dir:'ukmo/'}};
+const WX='https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/',SOURCES={gfs:{dir:''},ecmwf:{dir:'ecmwf/'},ukmo:{dir:'../vis/'}};
 const index=async S=>{if(!S.idx||Date.now()-S.at>6e5){const r=await real(WX+S.dir+'index.json',{cache:'no-cache'});if(!r.ok)throw r.status;const j=await r.json();if(!S.idx||S.idx.run!==j.run)S.tiles={};S.idx=j;S.at=Date.now()}return S.idx};
 const tile=(S,la,lo)=>S.tiles[la+'_'+lo]??=real(`${WX}${S.dir}t_${la}_${lo}.bin.gz?${S.idx.run}`).then(r=>{if(!r.ok)throw r.status;return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}).then(b=>new Int16Array(b)).catch(e=>{delete S.tiles[la+'_'+lo];throw e});
 async function point(S,lat,lon){const I=S.idx;if(lat<I.s||lat>I.n||lon<I.w||lon>I.e)throw Error('outside');

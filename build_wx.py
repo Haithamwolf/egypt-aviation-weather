@@ -96,13 +96,17 @@ def ecmwf():
     names = [v[0] for v in VARS]
     total = np.full((len(HOURS), 721, 1440), np.nan, np.float32)
 
+    grid = []
+
     def place(path, key, short):
         with open(path, 'rb') as f:
             while (g := codes_grib_new_from_file(f)) is not None:
                 step, level = int(codes_get(g, 'step')), codes_get(g, 'level')
                 name = key if key else f'{short}{level}'
                 if step in HOURS and name in names:
-                    lat, lon, val = (codes_get_array(g, x) for x in ('latitudes', 'longitudes', 'values'))
+                    if not grid:  # the grid is the same in every message: working it out once saves most of the run time
+                        grid.extend(codes_get_array(g, x) for x in ('latitudes', 'longitudes'))
+                    lat, lon, val = grid[0], grid[1], codes_get_array(g, 'values')
                     y = np.rint((lat - S) / D * 1.0)
                     x = ((lon - W) % 360) / D
                     ok = (np.abs(y - (lat - S) / D) < 0.01) & (np.abs(x - np.rint(x)) < 0.01) & (y >= 0) & (y < NY) & (np.rint(x) < NX)
