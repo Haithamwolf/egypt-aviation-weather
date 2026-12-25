@@ -30,4 +30,5 @@ form.onsubmit=async e=>{e.preventDefault();const words=terms(q.value);
  try{await load()}catch{out.textContent='The manuals could not be loaded, try again. / تعذر التحميل';return}
  const found=search(words,sel.value);
  out.innerHTML=found.length?`<p><small>Searched for: ${esc(words.join(', '))}. Read the full page before relying on it.</small></p>`+found.map(({b,p})=>`<div style="background:#0b1f3a;border-radius:8px;padding:8px;margin:8px 0"><b>${esc(b.title)}</b> · page ${esc(p.label)}<p style="margin:6px 0">${snippet(p.t,p.l,words)}</p><a href="${b.url}#page=${p.n}" target="_blank" rel="noopener">Open the official page ↗</a></div>`).join(''):'<p>Nothing found. Try other words. / لا نتائج</p>'};
+if(location.hash==='#ask')setTimeout(()=>box.scrollIntoView(),2500);
 })();
