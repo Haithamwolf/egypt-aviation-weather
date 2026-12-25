@@ -1,13 +1,13 @@
 name: safety-check
 on:
   workflow_run:
-    workflows: ['official weather reports', 'backup-weather', 'notams', 'flight folder data']
+    workflows: ['official weather reports', 'backup-weather', 'met-office-visibility', 'notams', 'flight folder data']
     types: [completed]
   workflow_dispatch:
   schedule:
     - cron: '12,42 * * * *'
   push:
-    paths: [check.py, .github/workflows/check.yml]
+    paths: [check.py, smoke.py, '*.js', '*.html', .github/workflows/check.yml]
 permissions:
   contents: write
 concurrency:
@@ -16,11 +16,19 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - run: python3 check.py
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: open both pages like a pilot would
+        run: |
+          pip install -q playwright && playwright install --with-deps chromium > /dev/null
+          python smoke.py || python -c "import json;f='health/health.json';h=json.load(open(f));h['problems'].append('The page test could not run.');json.dump(h,open(f,'w'))"
       - name: publish the result to the health branch
+        if: always()
         run: |
           cd health && git init -q -b health && git config user.name bot && git config user.email bot@users.noreply.github.com
           git add . && git commit -qm "safety check" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" health

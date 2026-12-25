@@ -95,8 +95,73 @@ def check_age(path, limit, label):
     if stamp and (age := (now.timestamp() - int(stamp)) / 3600) > limit:
         problems.append(f'{label} not updated for {age:.0f} hours.')
 
+def valid_to(day, hour):
+    """End of a TAF: the given day and hour in whichever month puts it nearest to now (hour may be 24)."""
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    months = [(first - dt.timedelta(days=1)).replace(day=1), first, (first + dt.timedelta(days=32)).replace(day=1)]
+    return min((m + dt.timedelta(days=day - 1, hours=hour) for m in months), key=lambda t: abs(t - now))
+
+def check_taf():
+    text = open('metar.txt', encoding='utf-8').read()
+    for code in KEY:
+        m = re.search(rf'^TAF (?:AMD |COR )?{code} \d{{6}}Z (\d\d)(\d\d)/(\d\d)(\d\d)', text, re.M)
+        if not m:
+            notes.append(f'No TAF for {code}.')
+        elif now > valid_to(int(m[3]), int(m[4])):
+            (problems if code == 'HECA' else notes).append(f'TAF {code} has expired.')
+
+def index_of(url, label, limit):
+    idx = json.loads(get(url + 'index.json'))
+    hours = (now - dt.datetime.fromisoformat(idx['run'].replace('Z', '+00:00'))).total_seconds() / 3600
+    if hours > limit:
+        problems.append(f'{label} is old (model run {hours:.0f} hours ago).')
+    return idx
+
+def check_sources():
+    names = [v[0] for v in index_of(WX, 'Backup weather (GFS)', 18)['vars']]
+    for need in ('t2', 'u10', 'vis', 'rain', 'gust', 'u850', 'u300'):
+        if need not in names:
+            problems.append(f'Backup weather has no {need}.')
+    for need, what in (('u1000', 'near-ground upper winds'), ('u150', 'winds above FL390'), ('cc850', 'cloud layers aloft, so icing is not flagged')):
+        if need not in names:
+            notes.append(f'Backup weather has no {what}.')
+    index_of(WX + 'ecmwf/', 'ECMWF backup', 30)
+    base = WX.replace('/wx/', '/vis/')
+    idx = index_of(base, 'Met Office visibility', 24)
+    side = round(idx['tile'] / idx['d']) + 1
+    a = array.array('h', gzip.decompress(get(base + 't_30_30.bin.gz')))
+    cairo = a[0 * side * side + round(0.112 / idx['d']) * side + round(1.397 / idx['d'])]
+    if not 0 <= cairo <= 10000:
+        problems.append('Met Office visibility at Cairo is not plausible.')
+
+def check_outside():
+    caps = get('https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.3.0&request=GetCapabilities').decode()
+    at = caps.find('<Name>mtg_fd:rgb_geocolour</Name>')
+    stamp = re.search(r'default="([^"]+)"', caps[at:])
+    if at < 0 or not stamp:
+        problems.append('Satellite picture service not found.')
+    elif (age := (now - dt.datetime.fromisoformat(stamp[1].replace('Z', '+00:00'))).total_seconds() / 3600) > 3:
+        problems.append(f'Satellite picture is {age:.0f} hours old.')
+    get('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/6/36/26.png')  # terrain for the 3D view
+
+def check_manuals():
+    books = json.loads(get(SITE + 'manuals/index.json'))
+    if len(books) < 6:
+        problems.append(f'Only {len(books)} of 6 manuals can be searched.')
+    for b in books:
+        if len(get(SITE + f'manuals/{b["key"]}.json')) < 1000:
+            problems.append(f'Manual {b["key"]} is empty.')
+
+def check_scripts():
+    for name in os.listdir('.'):
+        if name.endswith('.js'):
+            r = subprocess.run(['node', '--check', name], capture_output=True, text=True)
+            if r.returncode:
+                problems.append(f'{name} has a code error.')
+
 obs = {}
-for label, job in [('official reports', lambda: obs.update(check_metar())), ('backup weather', lambda: check_backup(obs)),
+for label, job in [('forecasts (TAF)', check_taf), ('data sources', check_sources), ('satellite and terrain', check_outside),
+                   ('manuals', check_manuals), ('page code', check_scripts),('official reports', lambda: obs.update(check_metar())), ('backup weather', lambda: check_backup(obs)),
                    ('site pages', check_files), ('NOTAM list', lambda: check_age('notams.json', 36, 'NOTAM list')),
                    ('SIGMET list', lambda: check_age('sigmets.json', 24, 'SIGMET list'))]:
     try:
