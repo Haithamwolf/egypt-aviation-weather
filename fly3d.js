@@ -56,7 +56,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loadingâ
   gx=[...Array(G)].map((_,i)=>w+(e-w)*i/(G-1)),gy=[...Array(G)].map((_,i)=>s+(n-s)*i/(G-1));
  const f=a=>a.map(v=>v.toFixed(3)).join(),day=d=>d.toISOString().slice(0,10);
  const vars=['cloud_cover_low','cloud_cover_mid','cloud_cover_high','precipitation','weather_code','visibility','freezing_level_height','wind_gusts_10m',...[L,L2].flatMap(l=>[`wind_speed_${l}hPa`,`wind_direction_${l}hPa`]),`temperature_${L}hPa`];
- const line=sample(route.path,700),[W,H,fine]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(P[P.length-1].time)}`),terrain(w,s,e,n),terrain(w,s,e,n,line),lib()]);
+ const line=sample(route.path,700),[W,H,fine]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(new Date(+P[P.length-1].time+36e5))}`),terrain(w,s,e,n),terrain(w,s,e,n,line),lib()]);
  if(me!==run)return;
  // each map cell keeps its highest of 9 samples so peaks are not lost; colour marks the sea (the Qattara and Jordan lows stay land)
  const dx=(e-w)/(G-1)/5,dy=(n-s)/(G-1)/5,low=(a,o)=>a>28.3&&a<30.7&&o>25.8&&o<29.3||a>30.9&&a<33&&o>35.3&&o<35.7,col=[],
