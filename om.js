@@ -58,8 +58,9 @@ const KT=1.94384,round=(v,d=1)=>v==null?null:Math.round(v*10**d)/10**d;
 function reading(get,name,ms){
  const wind=(u,v,dir)=>{const a=get(u,ms),b=get(v,ms);return a==null||b==null?null:dir?Math.round((Math.atan2(-a,-b)*180/Math.PI+360)%360):round(Math.hypot(a,b)*KT)};
  let m;
- if(m=name.match(/^(wind_speed|wind_direction)_(\d+)(m|hPa)$/)){const d=m[1]==='wind_direction';return m[3]==='hPa'?wind('u'+m[2],'v'+m[2],d):m[2]==='10'?wind('u10','v10',d):wind('u100','v100',d)}
- if(m=name.match(/^temperature_(\d+)hPa$/))return round(get('t'+m[1],ms));
+ if(m=name.match(/^(wind_speed|wind_direction)_(\d+)(m|hPa)$/)){const d=m[1]==='wind_direction';return m[3]==='hPa'?wind('u'+m[2],'v'+m[2],d)??(m[2]==='1000'?wind('u100','v100',d)??wind('u10','v10',d):null):m[2]==='10'?wind('u10','v10',d):wind('u100','v100',d)}
+ if(m=name.match(/^temperature_(\d+)hPa$/)){const v=get('t'+m[1],ms);if(v!=null||m[1]!=='1000')return round(v);const s=get('t2',ms);return s==null?null:round(s-.7)}
+ if(m=name.match(/^cloud_cover_(\d+)hPa$/))return round(get('cc'+m[1],ms),0);
  const t=get('t2',ms),td=get('td2',ms),rate=get('rain',ms),rain=rate==null?null:rate*3600;
  switch(name){
   case 'temperature_2m':return round(t);case 'dew_point_2m':return round(td);
@@ -113,7 +114,7 @@ const weather=async(u,o)=>{
  let r=await real(u,o);
  if(r.status===429){
   const alt=await backup(url).catch(()=>null);
-  if(alt){say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
+  if(alt){if(alt.run!=='terrain')say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
   if(age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}
   say('The free weather service is full and the backup does not cover this request. / الخدمة ممتلئة والمصدر الاحتياطي لا يغطي هذا الطلب')}
  if(r.ok&&box)box.put(url,new Response(await r.clone().blob(),{headers:{'content-type':'application/json','x-at':Date.now()}})).catch(()=>{});

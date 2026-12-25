@@ -5,14 +5,14 @@ import numpy as np
 from eccodes import codes_grib_new_from_file, codes_get, codes_get_array, codes_release
 
 S, N, W, E, D, TILE = 15, 50, -5, 60, 0.5, 5
-LEVELS = [925, 850, 700, 600, 500, 400, 300, 250, 200]
+LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150]
 # name, GRIB shortName, typeOfLevel, level, factor applied before storing as int16
 SURF = [('t2', '2t', None, None, 100), ('td2', '2d', None, None, 100), ('u10', '10u', None, None, 100), ('v10', '10v', None, None, 100),
         ('u100', '100u', None, None, 100), ('v100', '100v', None, None, 100), ('gust', 'gust', 'surface', None, 100),
         ('vis', 'vis', 'surface', None, 1), ('msl', 'prmsl', None, None, 0.1), ('rain', 'prate', 'surface', None, 360000),
         ('tcc', 'tcc', 'atmosphere', None, 1), ('lcc', 'lcc', 'lowCloudLayer', None, 1), ('mcc', 'mcc', 'middleCloudLayer', None, 1),
         ('hcc', 'hcc', 'highCloudLayer', None, 1), ('frz', 'gh', 'isothermZero', None, 1), ('cape', 'cape', 'surface', None, 1)]
-VARS = SURF + [(f'{v}{p}', v, 'isobaricInhPa', p, 100) for p in LEVELS for v in ('u', 'v', 't')]
+VARS = SURF + [(f'{v}{p}', v, 'isobaricInhPa', p, 100) for p in LEVELS for v in ('u', 'v', 't')] + [(f'cc{p}', 'tcc', 'isobaricInhPa', p, 1) for p in LEVELS]
 HOURS = list(range(0, 121, 3)) + list(range(126, 241, 6))
 NY, NX = int((N - S) / D) + 1, int((E - W) / D) + 1
 
