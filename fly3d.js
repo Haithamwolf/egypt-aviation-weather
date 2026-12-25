@@ -2,12 +2,14 @@
 // Free only: Open-Meteo (weather, ground height) and terrain tiles (AWS open data), plotly.js (loaded when the button is pressed).
 (()=>{
 const box=document.createElement('div');box.className='box';box.id='fly3d';box.hidden=true;
-box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
+box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button" style="float:none">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="ctl" hidden><p>${[['in','＋ Zoom / تكبير'],['out','－ Zoom / تصغير'],['top','From above / من أعلى'],['side','From the side / من الجانب'],['reset','Reset / إعادة'],['big','⛶ Bigger / ملء الشاشة']].map(([k,t])=>`<button type="button" data-k="${k}" style="float:none;margin:3px;min-height:40px">${t}</button>`).join('')}</p><label>Fly along the route / تتبع خط السير<input type="range" min="0" value="0" style="width:100%;direction:ltr"></label><p class="info" style="direction:ltr;text-align:center"></p></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
 const sat=document.getElementById('satbox'),out=document.getElementById('out');(sat||out).after(box);
-const btn=box.querySelector('button'),msg=box.querySelector('.msg'),plot=box.querySelector('.plot'),list=box.querySelector('.list'),val=i=>document.getElementById(i).value;
+const btn=box.querySelector('button'),ctl=box.querySelector('.ctl'),slide=ctl.querySelector('input'),info=ctl.querySelector('.info'),msg=box.querySelector('.msg'),plot=box.querySelector('.plot'),list=box.querySelector('.list'),val=i=>document.getElementById(i).value;
 let route=null,run=0;
+const big=on=>{box.style.cssText=on?'position:fixed;inset:0;z-index:9999;margin:0;overflow:auto;background:#14305a;color:#fff':'';if(window.Plotly&&plot.data)Plotly.relayout(plot,{height:on?Math.max(360,innerHeight-190):620})};
 const windy=window.windySetup;
-window.windySetup=(key,path,A,B)=>{windy(key,path,A,B);if(key!=='low'||!A)return;route={path,A,B};run++;box.hidden=false;btn.disabled=false;plot.innerHTML=list.innerHTML=msg.textContent=''};
+window.windySetup=(key,path,A,B)=>{windy(key,path,A,B);if(key!=='low'||!A)return;route={path,A,B};run++;box.hidden=false;big(false);ctl.hidden=true;
+ const next=[...out.querySelectorAll('h2.sec')].find(h=>h.textContent.startsWith('03'));if(next)next.before(...[sat,box].filter(Boolean));btn.disabled=false;plot.innerHTML=list.innerHTML=msg.textContent=''};
 const HT={1000:360,925:2500,850:4800,700:9900,600:13800,500:18300,400:23600,300:30100,250:34000,200:38600},
 nm=([a,o],[b,p])=>{const r=Math.PI/180,x=(p-o)*r*Math.cos((a+b)/2*r),y=(b-a)*r;return Math.hypot(x,y)*3440},
 get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status===429?'the free weather service is busy, wait one minute and press again / الخدمة مشغولة، أعد المحاولة بعد دقيقة':'weather server '+r.status);return r.json()},
@@ -69,10 +71,22 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  if(P.every(p=>p.frz!=null))data.push(s3('Freezing level / مستوى التجمد',P,p=>p.frz,{mode:'lines',line:{color:'#74c0fc',width:4,dash:'dash'},hoverinfo:'name'}));
  if(rain.length)found.push('<b style="color:#2f9bff">Rain / أمطار</b> on the route');
  const ax=title=>({title,color:'#dfe8f5',gridcolor:'#4a5b78',zerolinecolor:'#4a5b78'});
- msg.textContent='';plot.innerHTML='';
+ msg.textContent='';Plotly.purge(plot);
  await Plotly.newPlot(plot,data,{height:620,margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'rgba(0,0,0,0)',font:{color:'#dfe8f5'},legend:{orientation:'h',y:-.02},
   scene:{aspectmode:'manual',aspectratio:{x:1.4,y:1.4*Math.max(.4,Math.min(1.5,(n-s)/((e-w)*.88))),z:.55},xaxis:ax('East'),yaxis:ax('North'),zaxis:{...ax('ft'),range:[0,Math.max(30000,cruise*1.15,...P.map(p=>p.frz||0))]},camera:{eye:{x:-.25,y:-1.55,z:.85}}}},{responsive:true,displayModeBar:false});
- list.innerHTML=`<h4>Along the route / على خط السير</h4>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Drag to turn, pinch or scroll to zoom, tap a point for details. Heights are exaggerated. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
+ const home={eye:{x:-.25,y:-1.55,z:.85},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1}},S=()=>plot._fullLayout.scene,
+  look=c=>Plotly.relayout(plot,{'scene.camera':c}),cam=()=>S()._scene.getCamera(),
+  // a point in the plot's own camera units
+  at=p=>{const k=S().aspectratio,one=(v,a,l)=>{const [lo,hi]=S()[a].range;return ((v-lo)/(hi-lo)-.5)*l};return {x:one(p.lon,'xaxis',k.x),y:one(p.lat,'yaxis',k.y),z:one(p.alt,'zaxis',k.z)}};
+ const zoom=f=>{const c=cam(),m=c.center||home.center;look({...c,center:m,eye:{x:m.x+(c.eye.x-m.x)*f,y:m.y+(c.eye.y-m.y)*f,z:m.z+(c.eye.z-m.z)*f}})};
+ ctl.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+  if(k==='in')zoom(.7);else if(k==='out')zoom(1.4);else if(k==='top')look({...home,eye:{x:0,y:-.01,z:2.1}});
+  else if(k==='side'){const a=at(P[0]),z=at(P[P.length-1]),x=z.y-a.y,y=a.x-z.x,d=2/(Math.hypot(x,y)||1),g=y>0?-d:d;look({...home,eye:{x:x*g,y:y*g,z:.15}})}
+  else if(k==='reset'){slide.value=0;info.textContent='';look(home)}else big(box.style.position!=='fixed')});
+ slide.max=P.length-1;slide.value=0;info.textContent='';
+ slide.oninput=()=>{const p=P[+slide.value],m=at(p);look({...home,center:m,eye:{x:m.x-.15,y:m.y-.55,z:m.z+.3}});info.innerHTML=tip(p)};
+ ctl.hidden=false;
+ list.innerHTML=`<h4>Along the route / على خط السير</h4>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Heights are exaggerated. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
  }catch(x){msg.textContent='3D view failed: '+x.message}
  if(me===run)btn.disabled=false}
 btn.onclick=draw;
