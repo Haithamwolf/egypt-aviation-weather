@@ -18,11 +18,13 @@ get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status===429?'the fr
 vec=(d,s)=>[s*Math.sin(d*Math.PI/180),s*Math.cos(d*Math.PI/180)],
 MODELS={ecmwf_ifs025:'ECMWF (Europe)',gfs_seamless:'GFS (USA)',icon_seamless:'ICON (Germany)',meteofrance_seamless:'Météo-France',gem_seamless:'GEM (Canada)'},
 lib=()=>window.Plotly?0:new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/plotly.js-gl3d-dist-min@2.35.2/plotly-gl3d.min.js';s.onload=ok;s.onerror=()=>no(Error('3D library did not load'));document.head.append(s)});
-// ground height from the open terrain tiles (no key, no request limit)
-async function terrain(gx,gy){const z=Math.max(3,Math.min(9,Math.floor(Math.log2(360/(gx[gx.length-1]-gx[0])*3)))),N=2**z,tiles={},
+// ground height from the open terrain tiles (no key, no request limit): returns feet at any point in the box
+async function terrain(w,s,e,n){const z=Math.max(3,Math.min(10,Math.floor(Math.log2(360/Math.max(e-w,n-s)*4)))),N=2**z,tiles={},
  px=o=>(o+180)/360*N,py=a=>(1-Math.asinh(Math.tan(a*Math.PI/180))/Math.PI)/2*N,
- tile=(x,y)=>tiles[x+'/'+y]??=new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);ok(g.getImageData(0,0,256,256).data)};i.onerror=()=>no(Error('terrain did not load'));i.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`});
- return Promise.all(gy.map(a=>Promise.all(gx.map(async o=>{const x=px(o),y=py(a),d=await tile(Math.floor(x),Math.floor(y)),k=(Math.floor(y%1*256)*256+Math.floor(x%1*256))*4;return Math.max(0,(d[k]*256+d[k+1]+d[k+2]/256-32768)*3.281)}))))}
+ tile=(x,y)=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);tiles[x+'/'+y]=g.getImageData(0,0,256,256).data;ok()};i.onerror=()=>no(Error('terrain did not load'));i.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`}),
+ need=[];for(let x=Math.floor(px(w));x<=Math.floor(px(e));x++)for(let y=Math.floor(py(n));y<=Math.floor(py(s));y++)need.push(tile(x,y));
+ await Promise.all(need);
+ return (a,o)=>{const x=px(Math.min(e,Math.max(w,o))),y=py(Math.min(n,Math.max(s,a))),d=tiles[Math.floor(x)+'/'+Math.floor(y)],k=(Math.floor(y%1*256)*256+Math.floor(x%1*256))*4;return (d[k]*256+d[k+1]+d[k+2]/256-32768)*3.281}}
 // n points spaced evenly along the path
 const sample=(path,n)=>{const d=[0];for(let i=1;i<path.length;i++)d.push(d[i-1]+nm(path[i-1],path[i]));const T=d[d.length-1];
  return [...Array(n)].map((_,k)=>{const s=T*k/(n-1);let i=1;while(i<d.length-1&&d[i]<s)i++;const f=(s-d[i-1])/((d[i]-d[i-1])||1),a=path[i-1],b=path[i];return {lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,s,T}})};
@@ -36,13 +38,16 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  P.forEach(p=>{p.alt=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);p.time=new Date(+dep+p.s/tas*36e5)});
  const lev=Object.keys(HT).map(Number).sort((a,b)=>Math.abs(HT[a]-cruise)-Math.abs(HT[b]-cruise)),L=lev[0],L2=lev[1];
  const lats=P.map(p=>p.lat),lons=P.map(p=>p.lon),mx=Math.max((Math.max(...lons)-Math.min(...lons))*.15,1.2),my=Math.max((Math.max(...lats)-Math.min(...lats))*.15,1.2),
-  w=Math.min(...lons)-mx,e=Math.max(...lons)+mx,s=Math.min(...lats)-my,n=Math.max(...lats)+my,G=50,
+  w=Math.min(...lons)-mx,e=Math.max(...lons)+mx,s=Math.min(...lats)-my,n=Math.max(...lats)+my,G=160,
   gx=[...Array(G)].map((_,i)=>w+(e-w)*i/(G-1)),gy=[...Array(G)].map((_,i)=>s+(n-s)*i/(G-1));
  const f=a=>a.map(v=>v.toFixed(3)).join(),day=d=>d.toISOString().slice(0,10);
  const vars=['cloud_cover_low','cloud_cover_mid','cloud_cover_high','precipitation','weather_code','visibility','freezing_level_height','wind_gusts_10m',...[L,L2].flatMap(l=>[`wind_speed_${l}hPa`,`wind_direction_${l}hPa`]),`temperature_${L}hPa`];
- const [W,Z]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(P[P.length-1].time)}`),terrain(gx,gy),lib()]);
+ const [W,H]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(P[P.length-1].time)}`),terrain(w,s,e,n),lib()]);
  if(me!==run)return;
- const ground=p=>Z[Math.round((p.lat-s)/(n-s)*(G-1))][Math.round((p.lon-w)/(e-w)*(G-1))];
+ // each map cell keeps its highest of 9 samples so peaks are not lost; colour marks the sea (the Qattara and Jordan lows stay land)
+ const dx=(e-w)/(G-1)/3,dy=(n-s)/(G-1)/3,low=(a,o)=>a>28.3&&a<30.7&&o>25.8&&o<29.3||a>30.9&&a<33&&o>35.3&&o<35.7,col=[],
+  Z=gy.map(a=>{const c=[],row=gx.map(o=>{let m=-1e9;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)m=Math.max(m,H(a+i*dy,o+j*dx));c.push(m<=0&&!low(a,o)?-700:Math.max(0,m));return Math.max(0,m)});col.push(c);return row});
+ const ground=p=>Math.max(0,H(p.lat,p.lon)),track=sample(route.path,500).map(p=>({...p,g:ground(p)})),peak=track.reduce((a,b)=>b.g>a.g?b:a);
  // one reading per model per point; a model with no temperature there is left out
  const M=P.map((p,i)=>{const h=(Array.isArray(W)?W[i]:W).hourly,k=h.time.indexOf(new Date(+p.time+18e5).toISOString().slice(0,13)+':00');if(k<0)throw Error('no forecast for that date and time (about 16 days ahead at most)');
   p.g=ground(p);p.alt=Math.max(p.alt,p.g);const R={};
@@ -69,9 +74,14 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  const s3=(name,pts,z,o)=>({type:'scatter3d',name,x:pts.map(p=>p.lon),y:pts.map(p=>p.lat),z:pts.map(z),...o});
  // height of the frame follows the flight level and the ground under the route and around it
  const top=Math.ceil(Math.max(cruise*1.25,Math.max(...Z.map(r=>Math.max(...r)))*1.1,5000)/1000)*1000;
- const data=[{type:'surface',x:gx,y:gy,z:Z,showscale:false,hovertemplate:'ground %{z:.0f} ft<extra></extra>',cmin:0,cmax:8000,colorscale:[[0,'#2b6c99'],[.004,'#2b6c99'],[.006,'#c9b98a'],[.25,'#a98e5f'],[.6,'#7d5f3c'],[1,'#e8e2d8']]},
+ const data=[{type:'surface',x:gx,y:gy,z:Z,surfacecolor:col,customdata:Z,showscale:false,hovertemplate:'ground %{customdata:,.0f} ft<extra></extra>',cmin:-700,cmax:8000,
+   colorscale:[[0,'#1d5c8c'],[.078,'#1d5c8c'],[.081,'#6f9a62'],[.1,'#b9b27c'],[.14,'#d8c393'],[.3,'#b89360'],[.55,'#8a6541'],[.8,'#6b4a35'],[1,'#f2eee8']],
+   lighting:{ambient:.55,diffuse:.85,specular:.12,roughness:.85,fresnel:.05},lightposition:{x:-2000,y:-1500,z:2500}},
+  // see-through wall from the flight path down to the ground
+  {type:'mesh3d',x:P.flatMap(p=>[p.lon,p.lon]),y:P.flatMap(p=>[p.lat,p.lat]),z:P.flatMap(p=>[p.alt,p.g]),color:'#ff1493',opacity:.16,hoverinfo:'skip',
+   i:P.slice(1).flatMap((_,k)=>[2*k,2*k+1]),j:P.slice(1).flatMap((_,k)=>[2*k+1,2*k+3]),k:P.slice(1).flatMap((_,k)=>[2*k+2,2*k+2])},
   s3('Flight path / المسار',P,p=>p.alt,{mode:'lines',line:{color:'#ff1493',width:8},text:P.map(tip),hoverinfo:'text'}),
-  s3('Ground track',P,p=>p.g+top*.005,{mode:'lines',line:{color:'#111',width:3},hoverinfo:'skip',showlegend:false}),
+  s3('Ground track',track,p=>p.g+top*.004,{mode:'lines',line:{color:'#111',width:4},hoverinfo:'skip',showlegend:false}),
   s3('',[P[0],P[P.length-1]],p=>p.g+top*.02,{mode:'markers+text',marker:{size:5,color:'#ff1493'},text:[route.A,route.B],textposition:'top center',textfont:{color:'#fff',size:14},showlegend:false})];
  const step=Math.ceil(P.length/6),wp=P.filter((_,i)=>i%step===Math.floor(step/2));
  data.push(s3('Wind kt / الرياح',wp,p=>p.alt,{mode:'text',text:wp.map(wt),textposition:'top center',textfont:{color:'#ffe066',size:12},hoverinfo:'skip'}));
@@ -99,12 +109,13 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  const zoom=f=>{const c=cam(),m=c.center||home.center;look({...c,center:m,eye:{x:m.x+(c.eye.x-m.x)*f,y:m.y+(c.eye.y-m.y)*f,z:m.z+(c.eye.z-m.z)*f}})};
  ctl.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
   if(k==='in')zoom(.7);else if(k==='out')zoom(1.4);else if(k==='top')look({...home,eye:{x:0,y:-.01,z:2.1}});
-  else if(k==='side'){const a=at(P[0]),z=at(P[P.length-1]),x=z.y-a.y,y=a.x-z.x,d=2/(Math.hypot(x,y)||1),g=y>0?-d:d;look({...home,eye:{x:x*g,y:y*g,z:.15}})}
-  else if(k==='reset'){slide.value=0;info.textContent='';look(home)}else big(box.style.position!=='fixed')});
+  else if(k==='side'){const a=at(P[0]),z=at(P[P.length-1]),x=z.y-a.y,y=a.x-z.x,d=2/(Math.hypot(x,y)||1),g=y>0?-d:d;look({...home,eye:{x:x*g,y:y*g,z:.3}})}
+  else if(k==='reset'){slide.value=0;info.textContent='';ctl.querySelector('[data-k=side]').click()}else big(box.style.position!=='fixed')});
  slide.max=P.length-1;slide.value=0;info.textContent='';
  slide.oninput=()=>{const p=P[+slide.value],m=at(p);look({...home,center:m,eye:{x:m.x-.15,y:m.y-.55,z:m.z+.3}});info.innerHTML=tip(p)};
  ctl.hidden=false;
- list.innerHTML=`<h4>Along the route / على خط السير</h4><p><small>${sel==='all'?'Worst case of: '+have.map(m=>MODELS[m]).join(', ')+'. 2/5 means two of five models show it.':MODELS[sel]+(P.every(p=>p.vis==null)?' gives no visibility here.':'')}</small></p>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Height scale 0–${top.toLocaleString('en-GB')} ft, set by your flight level and the ground; heights are exaggerated, and cloud layers above the scale are not drawn. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
+ ctl.querySelector('[data-k=side]').click();
+ list.innerHTML=`<h4>Along the route / على خط السير</h4><p>Highest ground under the route / أعلى أرض تحت خط السير: <b dir="ltr">${Math.round(peak.g).toLocaleString('en-GB')} ft · ${Math.round(peak.s)} NM</b></p><p><small>${sel==='all'?'Worst case of: '+have.map(m=>MODELS[m]).join(', ')+'. 2/5 means two of five models show it.':MODELS[sel]+(P.every(p=>p.vis==null)?' gives no visibility here.':'')}</small></p>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Height scale 0–${top.toLocaleString('en-GB')} ft, set by your flight level and the ground; heights are exaggerated, and cloud layers above the scale are not drawn. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
  };
  model.onchange=()=>show().catch(x=>{Plotly.purge(plot);ctl.querySelector('.info').textContent='';list.innerHTML='';msg.textContent=x.message});
  await show();
