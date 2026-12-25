@@ -32,7 +32,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loadingâ
  try{
  const vfr=val('rules')==='V',cruise=+val('fl')*(vfr?1:100),tas=+val('tas'),t=val('date')+'T'+val('time'),
   dep=val('tz')==='Z'?new Date(t+':00Z'):window.cairoToDate?cairoToDate(t):new Date(t+':00+02:00');
- const total=sample(route.path,2)[1].T,P=sample(route.path,Math.round(Math.min(24,Math.max(16,total/30))));
+ const total=sample(route.path,2)[1].T,P=sample(route.path,Math.round(Math.min(18,Math.max(14,total/35))));
  // ponytail: straight climb and descent at about 3 NM per 1,000 ft, not the aircraft's real profile
  const ramp=Math.min(total*.4,cruise/1000*3);
  P.forEach(p=>{p.alt=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);p.time=new Date(+dep+p.s/tas*36e5)});
