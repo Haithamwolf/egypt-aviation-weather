@@ -2,7 +2,7 @@
 (()=>{const box=document.createElement('div');box.className='box';box.id='satbox';
 const sel=(a)=>a.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
 box.innerHTML=`<h3>Satellite images / صور القمر الصناعي</h3>
-<select>${sel([['mtg_fd:rgb_geocolour','Colour / ملونة'],['mtg_fd:ir105_hrfi','Infrared (cloud tops) / حرارية'],['mtg_fd:rgb_fog','Fog and low cloud / الضباب والسحب المنخفضة'],['mtg_fd:rgb_dust','Dust / الأتربة']])}</select>
+<select>${sel([['mtg_fd:rgb_geocolour','Colour / ملونة'],['mtg_fd:ir105_hrfi','Infrared (cloud tops) / حرارية'],['mtg_fd:rgb_fog','Fog and low cloud / الضباب والسحب المنخفضة'],['mtg_fd:rgb_dust','Dust / الأتربة'],['mtg_fd:rgb_geocolour,mtg_fd:li_afa','Lightning seen by satellite / البرق المرصود'],['mtg_fd:rgb_geocolour,msg_fes:h60b','Rain estimated by satellite / المطر من القمر الصناعي'],['msg_fes:cth','Cloud top height / ارتفاع قمم السحب']])}</select>
 <select>${sel([['22,20,40,33.5','Egypt / مصر'],['10,12,62,44','Middle East / الشرق الأوسط'],['-12,22,44,58','Europe and Mediterranean / أوروبا والمتوسط']])}</select>
 <button type="button">Refresh / تحديث</button>
 <div style="position:relative;margin-top:8px;direction:ltr"><img alt="satellite image" loading="lazy" style="width:100%;border-radius:8px;display:block"><svg style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></svg></div>
