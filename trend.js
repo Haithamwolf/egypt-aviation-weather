@@ -16,6 +16,8 @@ function draw(){const n=D.time.length;let body='',axis='';
  D.time.forEach((t,i)=>{const hr=+t.slice(11,13);if(hr%6)return;
   body+=`<line x1="${x(i)}" x2="${x(i)}" y1="14" y2="${H-36}" stroke="#fff" opacity="${hr?.07:.3}"/><text x="${x(i)}" y="${H-8}" font-size="11" fill="#b9c8e0" text-anchor="middle">${String(hr).padStart(2,'0')}</text>`;
   if(!hr)body+=`<text x="${x(i)+4}" y="${H-24}" font-size="12" font-weight="700" fill="#fff">${day(t)}</text>`});
+ // past 7 days the visibility forecast comes from GFS alone
+ if(n>168)body+=`<rect x="${x(168)}" y="6" width="${x(n-1)-x(168)}" height="${PH+16}" fill="#ffd34d" opacity=".13"/><text x="${x(168)+6}" y="${PH+14}" font-size="12" fill="#ffd34d">${ar()?'الأيام ٨–١٠: استرشادية فقط للرؤية':'Days 8–10: visibility is outlook only'}</text>`;
  PANELS.forEach(([en,a,u,S,lo,hi,warn=[],bars],k)=>{const all=S.flatMap(([f])=>D[f]).filter(v=>v!=null),top0=k*(PH+GAP)+20;
   let min=lo??Math.floor(Math.min(...all)-1),max=hi??Math.ceil(Math.max(...all,...warn,min+1)+(Math.max(...all,...warn)-min)*.05);if(!all.length){min=0;max=1}
   const y=v=>top0+PH-(v-min)/(max-min)*PH;
