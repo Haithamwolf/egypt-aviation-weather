@@ -11,7 +11,7 @@ table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;borde
 <button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><p style="clear:both;margin:0;padding-top:8px"><a href="flight.html" style="display:block;text-align:center;border:1px solid #9cf;border-radius:8px;padding:12px">✈ Flight folder, full briefing / ملف الرحلة</a></p><h2 id="h"></h2><p id="by"></p><div id="days" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="tiles"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" style="display:none" title="Windy map"></iframe>
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="om.js?95d525a0"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="om.js?cab2b689"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 let MAP,MARKS;
 function drawMap(lang,points){const box=document.getElementById('mapbox');if(!box||typeof L=='undefined')return;
@@ -81,7 +81,7 @@ function overview(q,lang,h){const n=q.length,c=f=>q.filter(f).length,g=Math.roun
  return `<h3>${ar?'الموقف العام في مصر':'Egypt at a glance'} (${h} ${ar?'ساعة':'h'})</h3><p><b>${main.length?(ar?'أهم المؤثرات: ':'Main factors: ')+main.join(ar?'، ':', '):(ar?'لا توجد مؤثرات عامة ظاهرة':'No widespread hazard showing')}</b></p><table>${rows.map(([k,x])=>`<tr><td>${k}</td><td dir="ltr">${x} / ${n}</td></tr>`).join('')}</table>`+fxBox(ar?'ar':'en')}
 const heat24=f=>{if(!f?.hourly?.temperature_2m)return null;const n=Math.max(f.hourly.time.findIndex(t=>t>=f.current.time),0),v=f.hourly.temperature_2m.slice(n,n+24).filter(x=>x!=null);return v.length?Math.max(...v):null};
 // level: 0 no-fly, 1 caution, 2 ok
-function judge(vis,wind,ts,fog){return (vis<1500||wind>35||ts)?0:(vis<5000||wind>25||fog)?1:2}
+function judge(vis,wind,ts,fog){vis=vis??99999;return (vis<1500||wind>35||ts)?0:(vis<5000||wind>25||fog)?1:2}
 function official(txt){ // worst case over raw METAR + TAF lines of one airport
  let vis=9999,wind=0;
  for(const w of txt.split(/\s+/)){
@@ -209,7 +209,7 @@ function render(){const t=T[lang];document.documentElement.lang=lang;document.do
  $('list').innerHTML=A.map((a,i)=>{const f=F&&F[i],o=O[a[0]],ok=o&&fresh(o.obs);
   let rows='',model=null;
   if(f){const h=f.hourly,n=h.time.findIndex(x=>x>=f.current.time),s=k=>h[k].slice(Math.max(n,0),Math.max(n,0)+24);
-   model={vis:Math.min(...s('visibility')),wind:Math.max(...s('wind_gusts_10m')),ts:s('weather_code').some(c=>c>=95),fog:s('weather_code').some(c=>c==45||c==48)};
+   model={vis:s('visibility').some(v=>v!=null)?Math.min(...s('visibility').filter(v=>v!=null)):null,wind:Math.max(...s('wind_gusts_10m')),ts:s('weather_code').some(c=>c>=95),fog:s('weather_code').some(c=>c==45||c==48)};
    const d=f.daily;rows=d.time.map((day,j)=>{const c=d.weather_code[j],v=d.visibility_min[j],g=d.wind_gusts_10m_max[j],l=judge(v,g,c>=95,c==45||c==48),hp=h.pressure_msl[j*24+12];
     return `<tr><td>${day.slice(5)}</td><td>${chip(colourState(v,null,d.precipitation_sum?.[j]>=0.1?1:0))}${l==0?' ⚠':''}</td><td${VC(v)}>${Math.round(v/100)/10} km</td><td>${Math.round(g)} kt</td><td>${Math.round(hp)}</td><td>${Math.round(d.temperature_2m_min[j])}–${Math.round(d.temperature_2m_max[j])}°</td><td>${d.precipitation_sum?.[j]??'–'}</td></tr>`}).join('')}
   const off=ok?official(o.t):null,src=[off,model].filter(Boolean);
@@ -254,7 +254,7 @@ async function load(){
 $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
 render();load();setInterval(load,9e5);
 </script><script src="flightx.js?587a388b"></script><script src="home.js?e59eee8d"></script><script src="sat.js?9e4a65f4"></script>
-<script src="trend.js?e65b6b35"></script>
+<script src="trend.js?cc2e0404"></script>
 <script src="ask.js?1b0c2ae4"></script>
 <script data-goatcounter="https://egyptweather.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <style>@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}button,.leaflet-container,#mapbox{display:none!important}details,table,svg{break-inside:avoid}}</style>
