@@ -63,7 +63,8 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   const x=w.reduce((a,q)=>a+q[0],0)/w.length,y=w.reduce((a,q)=>a+q[1],0)/w.length;
   p.spd=w.length?Math.hypot(x,y):null;p.dir=w.length?(Math.atan2(x,y)*180/Math.PI+360)%360:null});
  // how many models show a hazard somewhere on the route
- const agree=test=>`${have.filter(m=>P.some((p,i)=>test(M[i][m],p))).length}/${have.length}`;
+ // only models that give the value are counted (visibility comes from GFS alone at present)
+ const agree=(test,has)=>{const g=have.filter(m=>!has||M.some(R=>has(R[m])));return `${g.filter(m=>P.some((p,i)=>test(M[i][m],p))).length}/${g.length}`};
  const wt=p=>p.spd==null?'—':String(Math.round(p.dir)).padStart(3,'0')+'/'+Math.round(p.spd),tip=p=>`${Math.round(p.s)} NM · ${p.time.toISOString().slice(11,16)}Z<br>${Math.round(p.alt).toLocaleString('en-GB')} ft · wind ${wt(p)} kt · ${Math.round(p.temp)}°C${p.ts?'<br>Thunderstorm':''}${p.turb?'<br>Turbulence possible':''}${p.ice?'<br>Icing possible':''}`;
  const s3=(name,pts,z,o)=>({type:'scatter3d',name,x:pts.map(p=>p.lon),y:pts.map(p=>p.lat),z:pts.map(z),...o});
  const data=[{type:'surface',x:gx,y:gy,z:Z,showscale:false,hovertemplate:'ground %{z:.0f} ft<extra></extra>',cmin:0,cmax:8000,colorscale:[[0,'#2b6c99'],[.004,'#2b6c99'],[.006,'#c9b98a'],[.25,'#a98e5f'],[.6,'#7d5f3c'],[1,'#e8e2d8']]},
@@ -82,7 +83,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  for(const [,name,symbol,color,test,z] of FX){const c=P.filter(test);if(!c.length)continue;
   data.push(s3(name,c,z,{mode:'markers',marker:{symbol,color,size:7},text:c.map(tip),hoverinfo:'text'}));
   const R=[];c.forEach(p=>{const i=P.indexOf(p),r=R[R.length-1];r&&r[1]===i-1?r[1]=i:R.push([i,i])});
-  found.push(`<b style="color:${color}">${name}</b>${sel==='all'?` (${agree(test)} models)`:''}: <span dir="ltr">${R.map(([a,b])=>`${Math.round(P[a].s)}${b>a?'–'+Math.round(P[b].s):''} NM`).join(', ')}</span>`)}
+  found.push(`<b style="color:${color}">${name}</b>${sel==='all'?` (${agree(test,name.startsWith('Visibility')?r=>r.vis!=null:null)} models)`:''}: <span dir="ltr">${R.map(([a,b])=>`${Math.round(P[a].s)}${b>a?'–'+Math.round(P[b].s):''} NM`).join(', ')}</span>`)}
  if(P.every(p=>p.frz!=null))data.push(s3('Freezing level / مستوى التجمد',P,p=>p.frz,{mode:'lines',line:{color:'#74c0fc',width:4,dash:'dash'},hoverinfo:'name'}));
  if(rain.length)found.push('<b style="color:#2f9bff">Rain / أمطار</b> on the route'+(sel==='all'?` (${agree(r=>r.rain>=.1)} models)`:''));
  const ax=title=>({title,color:'#dfe8f5',gridcolor:'#4a5b78',zerolinecolor:'#4a5b78'});
