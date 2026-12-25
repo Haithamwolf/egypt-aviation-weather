@@ -1,7 +1,7 @@
 // Home page: hourly 10-day graphs for one airport. One scale per factor, shared time axis.
 (()=>{
 const box=document.createElement('div');box.className='box';box.id='trend';document.getElementById('days').after(box);
-box.innerHTML=`<h3></h3><select style="width:100%;font-size:1em;min-height:36px"></select><p class="now" style="min-height:4.2em;margin:8px 0"></p><div style="display:flex;direction:ltr"><svg class="ys" width="44" style="flex:none"></svg><div class="scroll" style="overflow-x:auto;flex:1"><svg class="plot" style="display:block;touch-action:pan-x pan-y"></svg></div></div><p><small></small></p>`;
+box.innerHTML=`<h3></h3><select style="width:100%;font-size:1em;min-height:36px"></select><p class="now" style="min-height:4.2em;margin:8px 0"></p><div style="display:flex;direction:ltr"><svg class="ys" width="44" style="flex:none"></svg><div class="scroll" style="overflow-x:auto;flex:1"><svg class="plot" style="display:block;touch-action:pan-x pan-y"></svg></div></div><div class="rep" style="direction:ltr;text-align:left"></div><p><small></small></p>`;
 const [h,sel,now,note]=['h3','select','.now','small'].map(q=>box.querySelector(q)),ys=box.querySelector('.ys'),svg=box.querySelector('.plot');
 const C1='#3a8fe0',C2='#d9822b',PH=110,GAP=26,W=1500;
 // key, English, Arabic, unit, series [field,colour,English,Arabic], fixed low, fixed high, warning lines, bars
@@ -19,6 +19,7 @@ function draw(){const n=D.time.length;let body='',axis='';
  PANELS.forEach(([en,a,u,S,lo,hi,warn=[],bars],k)=>{const all=S.flatMap(([f])=>D[f]).filter(v=>v!=null),top0=k*(PH+GAP)+20;
   let min=lo??Math.floor(Math.min(...all)-1),max=hi??Math.ceil(Math.max(...all,...warn,min+1)+(Math.max(...all,...warn)-min)*.05);if(!all.length){min=0;max=1}
   const y=v=>top0+PH-(v-min)/(max-min)*PH;
+  if(!all.length)body+=`<text x="8" y="${top0+PH/3}" font-size="13" fill="#ffd34d">${ar()?'غير متاح من النموذج الآن: انظر METAR وTAF أسفل الرسم':'Not available from the model now: see METAR and TAF below the graphs'}</text>`;
   for(const v of [min,(min+max)/2,max]){body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#fff" opacity=".12"/>`;axis+=`<text x="40" y="${y(v)+4}" font-size="11" fill="#dfe8f5" text-anchor="end">${fmt(v)}</text>`}
   for(const v of warn)if(v<max)body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#ffd34d" stroke-dasharray="4 4"/><text x="4" y="${y(v)-3}" font-size="10" fill="#ffd34d">${v} ${u}</text>`;
   axis+=`<text x="2" y="${top0-6}" font-size="11" font-weight="700" fill="#fff">${u}</text>`;
@@ -41,6 +42,13 @@ async function load(){const a=A.find(q=>q[0]===sel.value),code=a[0];at=-1;
   draw()}catch{D=null;svg.innerHTML=ys.innerHTML='';now.textContent=ar()?'تعذر تحميل البيانات، حاول بعد دقيقة.':'Could not load the data, try again in a minute.'}}
 const pick=e=>{if(!D)return;const px=e.clientX-svg.getBoundingClientRect().left;readout(Math.max(0,Math.min(D.time.length-1,Math.round((px-6)/(W-12)*(D.time.length-1)))))};
 svg.onpointermove=e=>{if(e.pointerType==='mouse')pick(e)};svg.onclick=pick;
-sel.onchange=load;
-document.getElementById('lang').addEventListener('click',()=>setTimeout(()=>{if(built!==lang){labels();if(D)draw()}},0));
-labels();load()})();
+// what was actually observed and officially forecast, which no free model matches for visibility
+let reports=null;const rep=box.querySelector('.rep');
+const official=async()=>{reports??=await fetch('metar.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'');
+ const code=sel.value,pick=k=>(reports.match(new RegExp(`^${k} ${code} \\d{6}Z.*(?:\\n[ \\t]+.*)*`,'m'))||[''])[0],
+  mark=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/(^|\s)(CAVOK|\d{4}|FG|BR|HZ|DU|SA)(?=\s|$)/g,'$1<mark>$2</mark>');
+ const m=pick('METAR'),t=pick('TAF');
+ rep.innerHTML=`<p><b>${ar()?'الرؤية من التقارير الرسمية':'Visibility from official reports'} (${code})</b></p>`+(m||t?`<pre style="white-space:pre-wrap;background:#0b1f3a;border-radius:8px;padding:8px;font-size:13px">${mark([m,t].filter(Boolean).join('\n'))}</pre><small>${ar()?'أول رقمين بعد اسم المطار هما اليوم ثم الوقت (UTC). الرؤية بالأمتار، وCAVOK تعني 10 كم أو أكثر.':'The digits after the airport code are day and time (UTC). Visibility is in metres; CAVOK means 10 km or more.'}</small>`:`<p>${ar()?'لا يوجد تقرير لهذا المطار.':'No report for this airport.'}</p>`)};
+sel.onchange=()=>{load();official()};
+document.getElementById('lang').addEventListener('click',()=>setTimeout(()=>{if(built!==lang){labels();if(D)draw();official()}},0));
+labels();load();official()})();

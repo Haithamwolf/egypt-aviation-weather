@@ -26,7 +26,8 @@ function reading(get,name,ms){
   case 'temperature_2m':return round(t);case 'dew_point_2m':return round(td);
   case 'relative_humidity_2m':return t==null||td==null?null:Math.round(100*Math.exp(17.62*td/(243.12+td)-17.62*t/(243.12+t)));
   case 'wind_gusts_10m':{const g=get('gust',ms);return g==null?null:round(g*KT)}
-  case 'visibility':return round(get('vis',ms),0);case 'pressure_msl':{const p=get('msl',ms);return p==null?null:round(p/100)}case 'precipitation':return round(get('rain',ms),2);
+  // GFS shows 24 km whenever it sees nothing: it misses haze and local fog, so only a restriction is worth reporting
+  case 'visibility':{const v=get('vis',ms);return v==null||v>=10000?null:Math.round(v)}case 'pressure_msl':{const p=get('msl',ms);return p==null?null:round(p/100)}case 'precipitation':return round(get('rain',ms),2);
   case 'cloud_cover':return round(get('tcc',ms),0);case 'cloud_cover_low':return round(get('lcc',ms),0);case 'cloud_cover_mid':return round(get('mcc',ms),0);case 'cloud_cover_high':return round(get('hcc',ms),0);
   case 'freezing_level_height':return round(get('frz',ms),0);
   case 'weather_code':{const r=get('rain',ms),c=get('tcc',ms),v=get('vis',ms);if(r==null||c==null)return null;
@@ -71,7 +72,7 @@ window.fetch=async(u,o)=>{
  let r=await real(u,o);
  if(r.status===429){
   const alt=await backup(url).catch(()=>null);
-  if(alt){say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run}. / تستخدم الآن المصدر الاحتياطي NOAA GFS`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
+  if(alt){say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run}. Its visibility is not reliable: use METAR and TAF. / المصدر الاحتياطي: الرؤية غير دقيقة، ارجع إلى METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
   if(age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}
   say('The free weather service is full and the backup does not cover this request. / الخدمة ممتلئة والمصدر الاحتياطي لا يغطي هذا الطلب')}
  if(r.ok&&box)box.put(url,new Response(await r.clone().blob(),{headers:{'content-type':'application/json','x-at':Date.now()}})).catch(()=>{});
