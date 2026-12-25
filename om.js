@@ -75,11 +75,20 @@ function reading(get,name,ms){
    return get('cape',ms)>=800&&r>=.5?95:r>=4?65:r>=.1?61:v!=null&&v<1000&&t-td<2?45:c>=85?3:c>=50?2:c>=20?1:0}
   default:return null}}
 const offset=(tz,ms)=>{if(!tz||/^(gmt|utc)$/i.test(tz))return 0;const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'shortOffset'}).formatToParts(ms).find(x=>x.type==='timeZoneName').value.match(/([+-]\d+)/);return p?+p[1]*36e5:0};
+// Last resort: MET Norway (CC BY 4.0), worldwide surface forecast. No visibility and no upper winds, so those stay empty.
+async function metno(lat,lon){
+ const r=await real(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`);if(!r.ok)throw r.status;
+ const list=(await r.json()).properties.timeseries.map(x=>({ms:Date.parse(x.time),d:x.data}));
+ return (name,ms)=>{const e=list.reduce((a,b)=>Math.abs(b.ms-ms)<Math.abs(a.ms-ms)?b:a);if(Math.abs(e.ms-ms)>3*36e5)return null;
+  const d=e.d.instant.details,dir=d.wind_from_direction*Math.PI/180,next=e.d.next_1_hours?.details?.precipitation_amount,six=e.d.next_6_hours?.details?.precipitation_amount;
+  const v={t2:d.air_temperature,td2:d.dew_point_temperature,u10:-d.wind_speed*Math.sin(dir),v10:-d.wind_speed*Math.cos(dir),gust:d.wind_speed_of_gust,msl:d.air_pressure_at_sea_level*100,
+   rain:next!=null?next/3600:six!=null?six/21600:null,tcc:d.cloud_area_fraction,lcc:d.cloud_area_fraction_low,mcc:d.cloud_area_fraction_medium,hcc:d.cloud_area_fraction_high}[name];
+  return Number.isFinite(v)?v:null}}
 async function backup(url){
  const U=new URL(url),q=U.searchParams,list=k=>(q.get(k)||'').split(',').filter(Boolean),lats=list('latitude').map(Number),lons=list('longitude').map(Number),many=o=>lats.length>1?o:o[0];
  if(U.pathname==='/v1/elevation')return {run:'terrain',data:{elevation:await heights(lats,lons)}};
  if(U.pathname!=='/v1/forecast')return null;
- await index(SOURCES.gfs);
+ const main=await index(SOURCES.gfs).catch(()=>null);let norway=false;
  const second=await index(SOURCES.ecmwf).catch(()=>null);
  const tz=q.get('timezone'),off=offset(tz,Date.now()),local=ms=>new Date(ms+off).toISOString().slice(0,16),utc=s=>Date.parse(s+':00Z')-off,
   day0=Date.parse(local(Date.now()).slice(0,10)+'T00:00Z'),now=Math.floor(Date.now()/36e5)*36e5;
@@ -90,7 +99,10 @@ async function backup(url){
  const times=[...Array(Math.max(1,Math.min(384,Math.round(hours))))].map((_,i)=>first+i*36e5),models=list('models'),
   // only GFS and ECMWF have data here: other requested models come back empty so they are never counted as agreeing
   keys=name=>models.length?models.map(m=>[name+'_'+m,m.startsWith('gfs')?'gfs':m.startsWith('ecmwf')&&second?'ecmwf':null]):[[name,'gfs']];
- const data=await Promise.all(lats.map(async(lat,i)=>{const get={gfs:await point(SOURCES.gfs,lat,lons[i])};if(second&&models.some(m=>m.startsWith('ecmwf')))get.ecmwf=await point(SOURCES.ecmwf,lat,lons[i]);const o={latitude:lat,longitude:lons[i],utc_offset_seconds:off/1000,elevation:0},
+ const data=await Promise.all(lats.map(async(lat,i)=>{const get={gfs:await (main?point(SOURCES.gfs,lat,lons[i]):Promise.reject(Error('no GFS'))).catch(async e=>{
+    // never stand in for GFS when models are being compared, and do not ask for long lists of points
+    if(models.length||lats.length>25)throw e;norway=true;return metno(lat,lons[i])})};
+   if(second&&models.some(m=>m.startsWith('ecmwf')))get.ecmwf=await point(SOURCES.ecmwf,lat,lons[i]).catch(()=>null);const o={latitude:lat,longitude:lons[i],utc_offset_seconds:off/1000,elevation:0},
   series=(n,ts,src='gfs')=>ts.map(ms=>reading(get[src],n,ms));
   if(q.get('hourly')){o.hourly={time:times.map(local)};for(const n of list('hourly'))for(const [k,src] of keys(n))o.hourly[k]=get[src]?series(n,times,src):times.map(()=>null)}
   if(q.get('current')){o.current={time:local(now)};for(const n of list('current'))o.current[n]=reading(get.gfs,n,Date.now())}
@@ -100,7 +112,7 @@ async function backup(url){
     D={visibility_min:['visibility',min],wind_gusts_10m_max:['wind_gusts_10m',max],wind_speed_10m_max:['wind_speed_10m',max],wind_direction_10m_dominant:['wind_direction_10m',dir],weather_code:['weather_code',max],temperature_2m_max:['temperature_2m',max],temperature_2m_min:['temperature_2m',min],precipitation_sum:['precipitation',sum]};
    for(const n of list('daily'))for(const [k,src] of keys(n))o.daily[k]=get[src]&&D[n]?per(...D[n],src):days.map(()=>null)}
   return o}));
- return {run:SOURCES.gfs.idx.run.slice(5,16).replace('T',' ')+'Z',data:many(data)}}
+ return {norway,run:main?main.run.slice(5,16).replace('T',' ')+'Z':'',data:many(data)}}
 // ground height from the open terrain tiles when the elevation service is full
 async function heights(lats,lons){const Z=9,cache={};
  return Promise.all(lats.map(async(a,i)=>{const x=(lons[i]+180)/360*2**Z,y=(1-Math.asinh(Math.tan(a*Math.PI/180))/Math.PI)/2*2**Z,k=Math.floor(x)+'/'+Math.floor(y);
@@ -114,7 +126,7 @@ const weather=async(u,o)=>{
  let r=await real(u,o);
  if(r.status===429){
   const alt=await backup(url).catch(()=>null);
-  if(alt){if(alt.run!=='terrain')say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
+  if(alt){if(alt.norway)say('Main and NOAA backup are not available here: using MET Norway (CC BY 4.0). No visibility or upper winds from this source, check METAR and TAF. / لا توجد بيانات رؤية أو رياح علوية من هذا المصدر، راجع METAR وTAF');else if(alt.run!=='terrain')say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
   if(age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}
   say('The free weather service is full and the backup does not cover this request. / الخدمة ممتلئة والمصدر الاحتياطي لا يغطي هذا الطلب')}
  if(r.ok&&box)box.put(url,new Response(await r.clone().blob(),{headers:{'content-type':'application/json','x-at':Date.now()}})).catch(()=>{});

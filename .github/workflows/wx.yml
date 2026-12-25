@@ -7,15 +7,27 @@ on:
     paths: [build_wx.py, .github/workflows/wx.yml]
 permissions:
   contents: write
+concurrency: { group: wx, cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install eccodes numpy ecmwf-opendata && python build_wx.py
-      - name: publish to the wx branch (history replaced each time, so the repo does not grow)
+      - name: keep the last ECMWF copy if it is under a day old
+        run: |
+          git fetch -q --depth 1 origin wx && git archive FETCH_HEAD ecmwf | tar -x -C wx || exit 0
+          python -c "import json,shutil,datetime as d; r=json.load(open('wx/ecmwf/index.json'))['run'].replace('Z','+00:00'); (d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(r)).total_seconds()>86400 and shutil.rmtree('wx/ecmwf')"
+      - name: publish GFS first (history replaced each time, so the repo does not grow)
         run: |
           cd wx && git init -q -b wx && git config user.name bot && git config user.email bot@users.noreply.github.com
-          git add . && git commit -qm "backup weather" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" wx
+          git add . && git commit -qm "backup weather" && git push -qf "$PUSH_URL" wx
+      - run: python build_wx.py ecmwf
+        timeout-minutes: 120
+      - name: publish again with ECMWF
+        run: |
+          cd wx && git add -A && git commit -qm "backup weather + ECMWF" --amend && git push -qf "$PUSH_URL" wx

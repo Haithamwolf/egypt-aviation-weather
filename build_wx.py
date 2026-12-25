@@ -64,16 +64,6 @@ def read(path, cube, t, seen):
                 seen.add(i)
             codes_release(g)
 
-run = latest_run()
-cube = np.full((len(VARS), len(HOURS), NY, NX), -32768, np.int16)
-seen = set()
-for t, h in enumerate(HOURS):
-    open('/tmp/g.grib2', 'wb').write(fetch(url(run, h)))
-    read('/tmp/g.grib2', cube, t, seen)
-    time.sleep(1)
-missing = [VARS[i][0] for i in range(len(VARS)) if i not in seen]
-print('run', run, 'missing', missing)
-assert not {'t2', 'u10', 'v10', 'vis', 'u850', 'u300'} & set(missing), 'core fields missing'
 def save(folder, cube, run, names):
     os.makedirs(folder, exist_ok=True)
     side = int(TILE / D) + 1  # tiles share their edges, so any point lies wholly inside one tile
@@ -138,9 +128,18 @@ def ecmwf():
         assert (cube[names.index(need), 0] != -32768).mean() > 0.9, f'ECMWF {need} missing'
     save('wx/ecmwf', cube, run.replace(tzinfo=dt.timezone.utc), [[v[0], v[4]] for v in VARS])
 
+if sys.argv[1:] == ['ecmwf']:  # second step: GFS is already published, so a slow or failed ECMWF cannot hold it back
+    ecmwf()
+    sys.exit()
+run = latest_run()
+cube = np.full((len(VARS), len(HOURS), NY, NX), -32768, np.int16)
+seen = set()
+for t, h in enumerate(HOURS):
+    open('/tmp/g.grib2', 'wb').write(fetch(url(run, h)))
+    read('/tmp/g.grib2', cube, t, seen)
+    time.sleep(1)
+missing = [VARS[i][0] for i in range(len(VARS)) if i not in seen]
+print('run', run, 'missing', missing)
+assert not {'t2', 'u10', 'v10', 'vis', 'u850', 'u300'} & set(missing), 'core fields missing'
 shutil.rmtree('wx', ignore_errors=True)
 save('wx', cube, run, [[v[0], v[4]] for v in VARS])
-try:
-    ecmwf()
-except Exception as e:  # GFS still publishes if ECMWF is unavailable
-    print('ECMWF backup failed:', type(e).__name__, str(e)[:300])
