@@ -26,6 +26,12 @@ async function terrain(w,s,e,n,pts){const z=pts?10:Math.max(3,Math.min(10,Math.f
  const need=[...keys].map(k=>tile(...k.split('/').map(Number)));
  await Promise.all(need);
  return (a,o)=>{const x=px(Math.min(e,Math.max(w,o))),y=py(Math.min(n,Math.max(s,a))),d=tiles[Math.floor(x)+'/'+Math.floor(y)],k=(Math.floor(y%1*256)*256+Math.floor(x%1*256))*4;return (d[k]*256+d[k+1]+d[k+2]/256-32768)*3.281}}
+// flyable profile: the asked level, raised early and smoothly (about 3 NM per 1,000 ft) to pass every ridge by CLEAR feet,
+// never a line that copies each hill; within 600 ft per NM of the two airports so it still starts and ends there
+function profile(t,CLEAR){const T=t[t.length-1].s,mid=t.filter(p=>p.s>5&&p.s<T-5);
+ for(const p of t){let need=0;for(const q of mid)need=Math.max(need,q.g+CLEAR-Math.abs(p.s-q.s)*1000/3);
+  p.alt=Math.max(p.want,p.g,Math.min(need,t[0].g+p.s*600,t[t.length-1].g+(T-p.s)*600))}
+ return t}
 // n points spaced evenly along the path
 const sample=(path,n)=>{const d=[0];for(let i=1;i<path.length;i++)d.push(d[i-1]+nm(path[i-1],path[i]));const T=d[d.length-1];
  return [...Array(n)].map((_,k)=>{const s=T*k/(n-1);let i=1;while(i<d.length-1&&d[i]<s)i++;const f=(s-d[i-1])/((d[i]-d[i-1])||1),a=path[i-1],b=path[i];return {lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,s,T}})};
@@ -50,13 +56,13 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   // each cell is the average of 9 samples: a true shape; exact heights under the route come from the finest tiles
   Z=gy.map(a=>{const c=[],row=gx.map(o=>{let t=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)t+=H(a+i*dy,o+j*dx);const m=t/9;c.push(m<=0&&!low(a,o)?-700:Math.max(0,m));return Math.max(0,m)});col.push(c);return row});
  const ground=p=>Math.max(0,fine(p.lat,p.lon)),CLEAR=500,
-  // the path as asked for, lifted to stay CLEAR feet above the ground wherever the request is lower (except near the two airports)
-  track=line.map(p=>{const g=ground(p),want=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp),mid=p.s>5&&p.s<total-5,alt=Math.max(want,mid?g+CLEAR:g);return {...p,g,want,alt,low:mid&&want<g+CLEAR}}),
+  // the level asked for, and the flyable profile over the ground
+  track=profile(line.map(p=>{const g=ground(p),want=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);return {...p,g,want,low:p.s>5&&p.s<total-5&&want<g+CLEAR}}),CLEAR),
   peak=track.reduce((a,b)=>b.g>a.g?b:a),lows=[];
  track.forEach((p,i)=>{if(!p.low)return;const r=lows[lows.length-1];r&&r.i===i-1?(r.i=i,r.b=p.s):lows.push({i,a:p.s,b:p.s})});
  // one reading per model per point; a model with no temperature there is left out
  const M=P.map((p,i)=>{const h=(Array.isArray(W)?W[i]:W).hourly,k=h.time.indexOf(new Date(+p.time+18e5).toISOString().slice(0,13)+':00');if(k<0)throw Error('no forecast for that date and time (about 16 days ahead at most)');
-  p.g=ground(p);p.alt=Math.max(p.alt,p.s>5&&p.s<total-5?p.g+CLEAR:p.g);const R={};
+  p.g=ground(p);p.alt=track[Math.round(p.s/total*(track.length-1))].alt;const R={};
   for(const m in MODELS){const v=x=>h[`${x}_${m}`]?.[k]??null,temp=v(`temperature_${L}hPa`);if(temp==null)continue;
    const wind=l=>v(`wind_speed_${l}hPa`)==null?null:vec(v(`wind_direction_${l}hPa`),v(`wind_speed_${l}hPa`)),a=wind(L),b=wind(L2),frz=v('freezing_level_height'),
     r={temp,low:v('cloud_cover_low'),mid:v('cloud_cover_mid'),high:v('cloud_cover_high'),rain:v('precipitation'),ts:v('weather_code')>=95,vis:v('visibility'),frz:frz==null?null:frz*3.281,gust:v('wind_gusts_10m'),wind:a};
@@ -88,7 +94,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   // see-through wall from the flight path down to the ground
   {type:'mesh3d',x:track.flatMap(p=>[p.lon,p.lon]),y:track.flatMap(p=>[p.lat,p.lat]),z:track.flatMap(p=>[p.alt,p.g]),color:'#ff1493',opacity:.16,hoverinfo:'skip',
    i:track.slice(1).flatMap((_,k)=>[2*k,2*k+1]),j:track.slice(1).flatMap((_,k)=>[2*k+1,2*k+3]),k:track.slice(1).flatMap((_,k)=>[2*k+2,2*k+2])},
-  s3('Flight path / المسار',track,p=>p.alt,{mode:'lines',line:{color:track.map(p=>p.low?'#ff2d2d':'#ff1493'),width:8},text:track.map(p=>`${Math.round(p.s)} NM · ${Math.round(p.alt).toLocaleString('en-GB')} ft<br>ground ${Math.round(p.g).toLocaleString('en-GB')} ft${p.low?'<br>Raised: requested height is too low here':''}`),hoverinfo:'text'}),
+  s3('Flight path / المسار',track,p=>p.alt,{mode:'lines',line:{color:track.map(p=>p.low?'#ff2d2d':'#ff1493'),width:8},text:track.map(p=>`${Math.round(p.s)} NM · ${Math.round(p.alt).toLocaleString('en-GB')} ft<br>ground ${Math.round(p.g).toLocaleString('en-GB')} ft${p.low?'<br>Raised: requested height is too low here':p.alt>p.want+50?'<br>Climbing or descending for high ground':''}`),hoverinfo:'text'}),
   s3('Ground track',track,p=>p.g+top*.004,{mode:'lines',line:{color:'#111',width:4},hoverinfo:'skip',showlegend:false}),
   s3('',[P[0],P[P.length-1]],p=>p.g+top*.02,{mode:'markers+text',marker:{size:5,color:'#ff1493'},text:[route.A,route.B],textposition:'top center',textfont:{color:'#fff',size:14},showlegend:false})];
  const step=Math.ceil(P.length/6),wp=P.filter((_,i)=>i%step===Math.floor(step/2));
@@ -123,7 +129,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  slide.oninput=()=>{const p=P[+slide.value],m=at(p);look({...home,center:m,eye:{x:m.x-.15,y:m.y-.55,z:m.z+.3}});info.innerHTML=tip(p)};
  ctl.hidden=false;
  ctl.querySelector('[data-k=side]').click();
- list.innerHTML=`<h4>Along the route / على خط السير</h4>${lows.length?`<p style="background:#d50000;border-radius:8px;padding:8px"><b>⚠ Terrain: your ${Math.round(cruise).toLocaleString('en-GB')} ft is less than ${CLEAR} ft above the ground at <span dir="ltr">${lows.slice(0,6).map(r=>Math.round(r.a)+(r.b-r.a>=1?'–'+Math.round(r.b):'')+' NM').join(', ')}${lows.length>6?' …':''}</span>. The red parts of the line are drawn ${CLEAR} ft above the ground. To clear the highest point under the line by ${CLEAR} ft needs <span dir="ltr">${Math.ceil((peak.g+CLEAR)/100)*100} ft</span>.<br>تحذير: الارتفاع المطلوب منخفض بالنسبة للأرض</b></p>`:''}<p>Highest ground under the route / أعلى أرض تحت خط السير: <b dir="ltr">${Math.round(peak.g).toLocaleString('en-GB')} ft · ${Math.round(peak.s)} NM</b></p><p><small>${sel==='all'?'Worst case of: '+have.map(m=>MODELS[m]).join(', ')+'. 2/5 means two of five models show it.':MODELS[sel]+(P.every(p=>p.vis==null)?' gives no visibility here.':'')}</small></p>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Height scale 0–${top.toLocaleString('en-GB')} ft; heights are drawn about ${stretch} times taller than true, and cloud layers above the scale are not drawn. Terrain does not include masts, towers or wires: use official charts for safe altitudes. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
+ list.innerHTML=`<h4>Along the route / على خط السير</h4>${lows.length?`<p style="background:#d50000;border-radius:8px;padding:8px"><b>⚠ Terrain: your ${Math.round(cruise).toLocaleString('en-GB')} ft is less than ${CLEAR} ft above the ground at <span dir="ltr">${lows.slice(0,6).map(r=>Math.round(r.a)+(r.b-r.a>=1?'–'+Math.round(r.b):'')+' NM').join(', ')}${lows.length>6?' …':''}</span>. The line is drawn climbing early to pass the high ground; the red parts are where your level is too low. To clear the highest point under the line by ${CLEAR} ft needs <span dir="ltr">${Math.ceil((peak.g+CLEAR)/100)*100} ft</span>.<br>تحذير: الارتفاع المطلوب منخفض بالنسبة للأرض</b></p>`:''}<p>Highest ground under the route / أعلى أرض تحت خط السير: <b dir="ltr">${Math.round(peak.g).toLocaleString('en-GB')} ft · ${Math.round(peak.s)} NM</b></p><p><small>${sel==='all'?'Worst case of: '+have.map(m=>MODELS[m]).join(', ')+'. 2/5 means two of five models show it.':MODELS[sel]+(P.every(p=>p.vis==null)?' gives no visibility here.':'')}</small></p>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Height scale 0–${top.toLocaleString('en-GB')} ft; heights are drawn about ${stretch} times taller than true, and cloud layers above the scale are not drawn. Terrain does not include masts, towers or wires: use official charts for safe altitudes. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
  };
  model.onchange=()=>show().catch(x=>{Plotly.purge(plot);ctl.querySelector('.info').textContent='';list.innerHTML='';msg.textContent=x.message});
  await show();
