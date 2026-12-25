@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '40 4,10,16,22 * * *'
   push:
-    paths: [build_wx.py, .github/workflows/wx.yml]
+    paths: [build_wx.py, ukmo.py, .github/workflows/wx.yml]
 permissions:
   contents: write
 jobs:
@@ -14,7 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install eccodes numpy ecmwf-opendata && python build_wx.py
+      - run: pip install eccodes numpy ecmwf-opendata netCDF4 && python build_wx.py
+      - run: python ukmo.py
+        continue-on-error: true
       - name: publish to the wx branch (history replaced each time, so the repo does not grow)
         run: |
           cd wx && git init -q -b wx && git config user.name bot && git config user.email bot@users.noreply.github.com
