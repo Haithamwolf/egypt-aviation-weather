@@ -3,6 +3,8 @@
 (()=>{
 const box=document.createElement('div');box.className='box';box.id='fly3d';box.hidden=true;
 box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button" style="float:none">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="ctl" hidden><p>${[['in','＋ Zoom / تكبير'],['out','－ Zoom / تصغير'],['top','From above / من أعلى'],['side','From the side / من الجانب'],['reset','Reset / إعادة'],['big','⛶ Bigger / ملء الشاشة']].map(([k,t])=>`<button type="button" data-k="${k}" style="float:none;margin:3px;min-height:40px">${t}</button>`).join('')}</p><label>Fly along the route / تتبع خط السير<input type="range" min="0" value="0" style="width:100%;direction:ltr"></label><p class="info" style="direction:ltr;text-align:center"></p></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
+// the boxes sit inside the white briefing pack: keep their own text light
+document.head.append(Object.assign(document.createElement('style'),{textContent:'#satbox,#fly3d{background:#14305a}#satbox,#satbox h3,#satbox small,#fly3d,#fly3d h3,#fly3d h4,#fly3d label,#fly3d p,#fly3d li,#fly3d small{color:#eef!important}'}));
 const sat=document.getElementById('satbox'),out=document.getElementById('out');(sat||out).after(box);
 const btn=box.querySelector('button'),ctl=box.querySelector('.ctl'),slide=ctl.querySelector('input'),info=ctl.querySelector('.info'),msg=box.querySelector('.msg'),plot=box.querySelector('.plot'),list=box.querySelector('.list'),val=i=>document.getElementById(i).value;
 let route=null,run=0;
