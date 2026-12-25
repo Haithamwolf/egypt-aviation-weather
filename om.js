@@ -12,6 +12,7 @@ window.fetch=async(u,o)=>{
  if(r.status===429){const why=await r.clone().text().catch(()=>'');
   if(!/hourly|daily|monthly/i.test(why)){say('Weather service busy, trying again in one minute… / خدمة الطقس مشغولة، إعادة المحاولة بعد دقيقة');await pause(62e3);r=await real(u,{...o,signal:undefined});say('')}
   if(r.status===429&&age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}}
+ if(r.status===429&&/daily/i.test(await r.clone().text().catch(()=>'')))say("Today's free weather limit for this connection is used up. It should reset after 02:00 Cairo time. / انتهى الحد اليومي المجاني، ويتجدد بعد الساعة ٢ صباحًا بتوقيت القاهرة");
  if(r.ok&&box)box.put(url,new Response(await r.clone().blob(),{headers:{'content-type':'application/json','x-at':Date.now()}})).catch(()=>{});
  return r};
 })();
