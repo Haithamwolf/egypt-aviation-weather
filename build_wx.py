@@ -74,13 +74,69 @@ for t, h in enumerate(HOURS):
 missing = [VARS[i][0] for i in range(len(VARS)) if i not in seen]
 print('run', run, 'missing', missing)
 assert not {'t2', 'u10', 'v10', 'vis', 'u850', 'u300'} & set(missing), 'core fields missing'
+def save(folder, cube, run, names):
+    os.makedirs(folder, exist_ok=True)
+    side = int(TILE / D) + 1  # tiles share their edges, so any point lies wholly inside one tile
+    for la in range(S, N, TILE):
+        for lo in range(W, E, TILE):
+            y, x = int((la - S) / D), int((lo - W) / D)
+            part = cube[:, :, y:y + side, x:x + side]
+            open(f'{folder}/t_{la}_{lo}.bin.gz', 'wb').write(gzip.compress(part.tobytes(), 6))
+    json.dump({'run': f'{run:%Y-%m-%dT%H:00Z}', 's': S, 'n': N, 'w': W, 'e': E, 'd': D, 'tile': TILE, 'hours': HOURS,
+               'vars': names}, open(f'{folder}/index.json', 'w'))
+
+def ecmwf():
+    """ECMWF IFS open data (CC BY 4.0): a second opinion. It has no visibility, gusts or freezing level here."""
+    from ecmwf.opendata import Client
+    client = Client(source='aws')
+    run = client.latest(type='fc', step=HOURS[-1], param='2t')
+    surf = {'t2': '2t', 'td2': '2d', 'u10': '10u', 'v10': '10v', 'u100': '100u', 'v100': '100v', 'msl': 'msl',
+            'rain': 'tp', 'tcc': 'tcc', 'lcc': 'lcc', 'mcc': 'mcc', 'hcc': 'hcc'}
+    cube = np.full((len(VARS), len(HOURS), NY, NX), -32768, np.int16)
+    names = [v[0] for v in VARS]
+    total = np.full((len(HOURS), 721, 1440), np.nan, np.float32)
+
+    def place(path, key, short):
+        with open(path, 'rb') as f:
+            while (g := codes_grib_new_from_file(f)) is not None:
+                step, level = int(codes_get(g, 'step')), codes_get(g, 'level')
+                name = key if key else f'{short}{level}'
+                if step in HOURS and name in names:
+                    lat, lon, val = (codes_get_array(g, x) for x in ('latitudes', 'longitudes', 'values'))
+                    y = np.rint((lat - S) / D * 1.0)
+                    x = ((lon - W) % 360) / D
+                    ok = (np.abs(y - (lat - S) / D) < 0.01) & (np.abs(x - np.rint(x)) < 0.01) & (y >= 0) & (y < NY) & (np.rint(x) < NX)
+                    i, t = names.index(name), HOURS.index(step)
+                    v = val[ok]
+                    if short in ('2t', '2d', 't'):
+                        v = v - 273.15
+                    if short == 'tp':  # running total in metres: kept aside, turned into a rate below
+                        total[t, y[ok].astype(int), np.rint(x[ok]).astype(int)] = v
+                    else:
+                        cube[i, t, y[ok].astype(int), np.rint(x[ok]).astype(int)] = np.clip(np.rint(v * VARS[i][4]), -32767, 32767)
+                codes_release(g)
+
+    for key, short in surf.items():
+        try:
+            client.retrieve(date=run, time=run.hour, type='fc', step=HOURS, param=short, target='/tmp/e.grib2')
+            place('/tmp/e.grib2', key, short)
+        except Exception as e:
+            print('ECMWF has no', short, str(e)[:100])
+    for short in ('u', 'v', 't'):
+        client.retrieve(date=run, time=run.hour, type='fc', step=HOURS, param=short, levelist=LEVELS, target='/tmp/e.grib2')
+        place('/tmp/e.grib2', None, short)
+    i = names.index('rain')
+    for t in range(1, len(HOURS)):  # kg/m2/s, the same unit as the GFS rain rate
+        rate = (total[t, :NY, :NX] - total[t - 1, :NY, :NX]) * 1000 / ((HOURS[t] - HOURS[t - 1]) * 3600)
+        cube[i, t] = np.where(np.isnan(rate), -32768, np.clip(np.rint(np.maximum(rate, 0) * VARS[i][4]), 0, 32767)).astype(np.int16)
+    cube[i, 0] = cube[i, 1]
+    for need in ('t2', 'u10', 'v10', 'u850', 'u300'):
+        assert (cube[names.index(need), 0] != -32768).mean() > 0.9, f'ECMWF {need} missing'
+    save('wx/ecmwf', cube, run.replace(tzinfo=dt.timezone.utc), [[v[0], v[4]] for v in VARS])
+
 shutil.rmtree('wx', ignore_errors=True)
-os.makedirs('wx')
-side = int(TILE / D) + 1  # tiles share their edges, so any point lies wholly inside one tile
-for la in range(S, N, TILE):
-    for lo in range(W, E, TILE):
-        y, x = int((la - S) / D), int((lo - W) / D)
-        part = cube[:, :, y:y + side, x:x + side]
-        open(f'wx/t_{la}_{lo}.bin.gz', 'wb').write(gzip.compress(part.tobytes(), 6))
-json.dump({'run': f'{run:%Y-%m-%dT%H:00Z}', 's': S, 'n': N, 'w': W, 'e': E, 'd': D, 'tile': TILE, 'hours': HOURS,
-           'vars': [[v[0], v[4]] for v in VARS]}, open('wx/index.json', 'w'))
+save('wx', cube, run, [[v[0], v[4]] for v in VARS])
+try:
+    ecmwf()
+except Exception as e:  # GFS still publishes if ECMWF is unavailable
+    print('ECMWF backup failed:', type(e).__name__, str(e)[:300])
