@@ -68,7 +68,7 @@ function reading(get,name,ms){
   case 'wind_gusts_10m':{const g=get('gust',ms);return g==null?null:round(g*KT)}
   // GFS shows 24 km whenever it sees nothing: it misses haze and local fog, so only a restriction is worth reporting
   case 'visibility':{const v=get('vis',ms);// past the Met Office model's 7 days GFS is all there is, shown as outlook only
-   return v==null||v>=10000&&ms<Date.now()+7*864e5?null:Math.round(v)}case 'pressure_msl':{const p=get('msl',ms);return p==null?null:round(p/100)}case 'precipitation':return round(rain,2);
+   return v==null||v>=10000&&ms<Date.now()+6*864e5?null:Math.round(v)}case 'pressure_msl':{const p=get('msl',ms);return p==null?null:round(p/100)}case 'precipitation':return round(rain,2);
   case 'cloud_cover':return round(get('tcc',ms),0);case 'cloud_cover_low':return round(get('lcc',ms),0);case 'cloud_cover_mid':return round(get('mcc',ms),0);case 'cloud_cover_high':return round(get('hcc',ms),0);
   case 'freezing_level_height':return round(get('frz',ms),0);
   case 'weather_code':{const r=rain,c=get('tcc',ms),v=get('vis',ms);if(r==null||c==null)return null;
