@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install pypdf && python build_manuals.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils && python build_manuals.py
       - run: |
           git config user.name bot && git config user.email bot@users.noreply.github.com
           git add manuals && git commit -m "Update manuals text" || exit 0

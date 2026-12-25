@@ -1,6 +1,5 @@
 """Download free official FAA manuals and keep their text, page by page, for the Ask the manuals search."""
-import io, json, os, re, urllib.request
-from pypdf import PdfReader
+import json, os, re, subprocess, urllib.request
 
 F = 'https://www.faa.gov/'
 H = F + 'sites/faa.gov/files/'
@@ -18,13 +17,13 @@ index, failed = [], []
 for key, title, url in BOOKS:
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (egypt-aviation-weather manuals index)'})
-        pdf = PdfReader(io.BytesIO(urllib.request.urlopen(req, timeout=600).read()))
-        labels = pdf.page_labels
+        open('/tmp/m.pdf', 'wb').write(urllib.request.urlopen(req, timeout=600).read())
+        text = subprocess.run(['pdftotext', '-enc', 'UTF-8', '/tmp/m.pdf', '-'], capture_output=True, check=True).stdout.decode('utf-8', 'replace')
         pages = []
-        for n, p in enumerate(pdf.pages):
-            t = re.sub(r'\s+', ' ', p.extract_text() or '').strip()
+        for n, raw in enumerate(text.split('\f'), 1):  # pdftotext ends each page with a form feed
+            t = re.sub(r'\s+', ' ', raw).strip()
             if len(t) > 200 and t.count('....') < 5:  # skip blank and contents pages
-                pages.append([n + 1, labels[n], t])
+                pages.append([n, str(n), t])
         assert len(pages) > 20, 'too little text'
         json.dump(pages, open(f'manuals/{key}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
         index.append({'key': key, 'title': title, 'url': url, 'pages': len(pages)})
