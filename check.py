@@ -55,12 +55,13 @@ def check_backup(obs):
         problems.append(f'Backup weather is old (model run {hours:.0f} hours ago).')
     side = int(idx['tile'] / idx['d']) + 1
     names = [v[0] for v in idx['vars']]
-    step = min(range(len(idx['hours'])), key=lambda i: abs(idx['hours'][i] - hours))
     cache = {}
     for code, (lat, lon) in KEY.items():
         o = obs.get(code)
         if not o or (now - o['time']).total_seconds() > 7200:
             continue
+        ahead = (o['time'] - run).total_seconds() / 3600  # compare with the model at the report's time, not at check time
+        step = min(range(len(idx['hours'])), key=lambda i: abs(idx['hours'][i] - ahead))
         la = idx['s'] + int((lat - idx['s']) // idx['tile']) * idx['tile']
         lo = idx['w'] + int((lon - idx['w']) // idx['tile']) * idx['tile']
         if (la, lo) not in cache:
