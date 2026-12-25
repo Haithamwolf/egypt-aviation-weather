@@ -1,6 +1,6 @@
 """Safety check of the site's data. Writes health/health.json, which every page shows and which Claude reviews daily.
 problems = something that could mislead a pilot; notes = worth knowing."""
-import array, datetime as dt, gzip, hashlib, json, os, re, subprocess, urllib.request
+import array, datetime as dt, gzip, hashlib, json, os, re, subprocess, time, urllib.error, urllib.request
 
 SITE = 'https://haithamwolf.github.io/egypt-aviation-weather/'
 WX = 'https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/'
@@ -10,7 +10,13 @@ now = dt.datetime.now(dt.timezone.utc)
 problems, notes = [], []
 
 def get(url):
-    return urllib.request.urlopen(url, timeout=60).read()
+    for wait in (5, 20, None):  # a busy file server (5xx) usually answers a few seconds later
+        try:
+            return urllib.request.urlopen(url, timeout=60).read()
+        except urllib.error.HTTPError as ex:
+            if ex.code < 500 or wait is None:
+                raise
+            time.sleep(wait)
 
 def when(ddhhmm):
     d, h, m = int(ddhhmm[:2]), int(ddhhmm[2:4]), int(ddhhmm[4:6])
