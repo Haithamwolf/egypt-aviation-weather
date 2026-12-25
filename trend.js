@@ -19,7 +19,7 @@ function draw(){const n=D.time.length;let body='',axis='';
  PANELS.forEach(([en,a,u,S,lo,hi,warn=[],bars],k)=>{const all=S.flatMap(([f])=>D[f]).filter(v=>v!=null),top0=k*(PH+GAP)+20;
   let min=lo??Math.floor(Math.min(...all)-1),max=hi??Math.ceil(Math.max(...all,...warn,min+1)+(Math.max(...all,...warn)-min)*.05);if(!all.length){min=0;max=1}
   const y=v=>top0+PH-(v-min)/(max-min)*PH;
-  if(!all.length)body+=`<text x="8" y="${top0+PH/3}" font-size="13" fill="#ffd34d">${ar()?'غير متاح من النموذج الآن: انظر METAR وTAF أسفل الرسم':'Not available from the model now: see METAR and TAF below the graphs'}</text>`;
+  if(!all.length)body+=`<text x="8" y="${top0+PH/3}" font-size="13" fill="#ffd34d">${ar()?'غير متاح من النموذج الآن: انظر METAR وTAF أسفل الرسم':'No visibility forecast for this time: see METAR and TAF below the graphs'}</text>`;
   for(const v of [min,(min+max)/2,max]){body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#fff" opacity=".12"/>`;axis+=`<text x="40" y="${y(v)+4}" font-size="11" fill="#dfe8f5" text-anchor="end">${fmt(v)}</text>`}
   for(const v of warn)if(v<max)body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#ffd34d" stroke-dasharray="4 4"/><text x="4" y="${y(v)-3}" font-size="10" fill="#ffd34d">${v} ${u}</text>`;
   axis+=`<text x="2" y="${top0-6}" font-size="11" font-weight="700" fill="#fff">${u}</text>`;
