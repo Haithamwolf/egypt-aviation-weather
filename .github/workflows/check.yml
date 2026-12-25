@@ -1,0 +1,20 @@
+name: safety-check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '12,42 * * * *'
+  push:
+    paths: [check.py, .github/workflows/check.yml]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: python3 check.py
+      - name: publish the result to the health branch
+        run: |
+          cd health && git init -q -b health && git config user.name bot && git config user.email bot@users.noreply.github.com
+          git add . && git commit -qm "safety check" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" health
