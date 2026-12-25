@@ -2,11 +2,11 @@
 // Free only: Open-Meteo (weather, ground height) and terrain tiles (AWS open data), plotly.js (loaded when the button is pressed).
 (()=>{
 const box=document.createElement('div');box.className='box';box.id='fly3d';box.hidden=true;
-box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button" style="float:none">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="ctl" hidden><p>${[['in','＋ Zoom / تكبير'],['out','－ Zoom / تصغير'],['top','From above / من أعلى'],['side','From the side / من الجانب'],['reset','Reset / إعادة'],['big','⛶ Bigger / ملء الشاشة']].map(([k,t])=>`<button type="button" data-k="${k}" style="float:none;margin:3px;min-height:40px">${t}</button>`).join('')}</p><label>Fly along the route / تتبع خط السير<input type="range" min="0" value="0" style="width:100%;direction:ltr"></label><p class="info" style="direction:ltr;text-align:center"></p></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
+box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button" style="float:none">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="ctl" hidden><label>Weather model / نموذج الطقس<select style="width:100%;min-height:36px"><option value="all">All models together, worst case / كل النماذج (الأسوأ)</option></select></label><p>${[['in','＋ Zoom / تكبير'],['out','－ Zoom / تصغير'],['top','From above / من أعلى'],['side','From the side / من الجانب'],['reset','Reset / إعادة'],['big','⛶ Bigger / ملء الشاشة']].map(([k,t])=>`<button type="button" data-k="${k}" style="float:none;margin:3px;min-height:40px">${t}</button>`).join('')}</p><label>Fly along the route / تتبع خط السير<input type="range" min="0" value="0" style="width:100%;direction:ltr"></label><p class="info" style="direction:ltr;text-align:center"></p></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
 // the boxes sit inside the white briefing pack: keep their own text light
 document.head.append(Object.assign(document.createElement('style'),{textContent:'#satbox,#fly3d{background:#14305a}#satbox,#satbox h3,#satbox small,#fly3d,#fly3d h3,#fly3d h4,#fly3d label,#fly3d p,#fly3d li,#fly3d small{color:#eef!important}'}));
 const sat=document.getElementById('satbox'),out=document.getElementById('out');(sat||out).after(box);
-const btn=box.querySelector('button'),ctl=box.querySelector('.ctl'),slide=ctl.querySelector('input'),info=ctl.querySelector('.info'),msg=box.querySelector('.msg'),plot=box.querySelector('.plot'),list=box.querySelector('.list'),val=i=>document.getElementById(i).value;
+const btn=box.querySelector('button'),ctl=box.querySelector('.ctl'),slide=ctl.querySelector('input'),model=ctl.querySelector('select'),info=ctl.querySelector('.info'),msg=box.querySelector('.msg'),plot=box.querySelector('.plot'),list=box.querySelector('.list'),val=i=>document.getElementById(i).value;
 let route=null,run=0;
 const big=on=>{box.style.cssText=on?'position:fixed;inset:0;z-index:9999;margin:0;overflow:auto;background:#14305a;color:#fff':'';if(window.Plotly&&plot.data)Plotly.relayout(plot,{height:on?Math.max(360,innerHeight-190):620})};
 const windy=window.windySetup;
@@ -16,6 +16,7 @@ const HT={1000:360,925:2500,850:4800,700:9900,600:13800,500:18300,400:23600,300:
 nm=([a,o],[b,p])=>{const r=Math.PI/180,x=(p-o)*r*Math.cos((a+b)/2*r),y=(b-a)*r;return Math.hypot(x,y)*3440},
 get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status===429?'the free weather service is busy, wait one minute and press again / الخدمة مشغولة، أعد المحاولة بعد دقيقة':'weather server '+r.status);return r.json()},
 vec=(d,s)=>[s*Math.sin(d*Math.PI/180),s*Math.cos(d*Math.PI/180)],
+MODELS={ecmwf_ifs025:'ECMWF (Europe)',gfs_seamless:'GFS (USA)',icon_seamless:'ICON (Germany)',meteofrance_seamless:'Météo-France',gem_seamless:'GEM (Canada)'},
 lib=()=>window.Plotly?0:new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/plotly.js-gl3d-dist-min@2.35.2/plotly-gl3d.min.js';s.onload=ok;s.onerror=()=>no(Error('3D library did not load'));document.head.append(s)});
 // ground height from the open terrain tiles (no key, no request limit)
 async function terrain(gx,gy){const z=Math.max(3,Math.min(9,Math.floor(Math.log2(360/(gx[gx.length-1]-gx[0])*3)))),N=2**z,tiles={},
@@ -29,7 +30,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  try{
  const vfr=val('rules')==='V',cruise=+val('fl')*(vfr?1:100),tas=+val('tas'),t=val('date')+'T'+val('time'),
   dep=val('tz')==='Z'?new Date(t+':00Z'):window.cairoToDate?cairoToDate(t):new Date(t+':00+02:00');
- const total=sample(route.path,2)[1].T,P=sample(route.path,Math.round(Math.min(30,Math.max(16,total/30))));
+ const total=sample(route.path,2)[1].T,P=sample(route.path,Math.round(Math.min(24,Math.max(16,total/30))));
  // ponytail: straight climb and descent at about 3 NM per 1,000 ft, not the aircraft's real profile
  const ramp=Math.min(total*.4,cruise/1000*3);
  P.forEach(p=>{p.alt=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);p.time=new Date(+dep+p.s/tas*36e5)});
@@ -39,26 +40,38 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   gx=[...Array(G)].map((_,i)=>w+(e-w)*i/(G-1)),gy=[...Array(G)].map((_,i)=>s+(n-s)*i/(G-1));
  const f=a=>a.map(v=>v.toFixed(3)).join(),day=d=>d.toISOString().slice(0,10);
  const vars=['cloud_cover_low','cloud_cover_mid','cloud_cover_high','precipitation','weather_code','visibility','freezing_level_height','wind_gusts_10m',...[L,L2].flatMap(l=>[`wind_speed_${l}hPa`,`wind_direction_${l}hPa`]),`temperature_${L}hPa`];
- const [W,Z]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(P[P.length-1].time)}`),terrain(gx,gy),lib()]);
+ const [W,Z]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(P[P.length-1].time)}`),terrain(gx,gy),lib()]);
  if(me!==run)return;
  const ground=p=>Z[Math.round((p.lat-s)/(n-s)*(G-1))][Math.round((p.lon-w)/(e-w)*(G-1))];
- P.forEach((p,i)=>{const h=(Array.isArray(W)?W[i]:W).hourly,k=h.time.indexOf(new Date(+p.time+18e5).toISOString().slice(0,13)+':00');if(k<0)throw Error('no forecast for that date and time (about 16 days ahead at most)');
-  const v=x=>h[x][k];p.g=ground(p);p.alt=Math.max(p.alt,p.g);
-  p.low=v('cloud_cover_low');p.mid=v('cloud_cover_mid');p.high=v('cloud_cover_high');p.rain=v('precipitation');p.ts=v('weather_code')>=95;p.vis=v('visibility');p.frz=v('freezing_level_height')==null?null:v('freezing_level_height')*3.281;p.gust=v('wind_gusts_10m');
-  p.dir=v(`wind_direction_${L}hPa`);p.spd=v(`wind_speed_${L}hPa`);p.temp=v(`temperature_${L}hPa`);
-  const a=vec(p.dir,p.spd),b=vec(v(`wind_direction_${L2}hPa`),v(`wind_speed_${L2}hPa`)),shear=Math.hypot(a[0]-b[0],a[1]-b[1])/(Math.abs(HT[L]-HT[L2])/1000);
-  // indicators only: wind change with height, or strong gusts when flying low
-  p.turb=shear>=5||p.alt-p.g<5000&&p.gust>=30;
-  const cover=p.alt<6500?p.low:p.alt<20000?p.mid:p.high;
-  p.ice=p.temp<=0&&p.temp>=-20&&cover>=50&&Math.abs(p.alt-cruise)<1});
- const tip=p=>`${Math.round(p.s)} NM · ${p.time.toISOString().slice(11,16)}Z<br>${Math.round(p.alt).toLocaleString('en-GB')} ft · wind ${String(Math.round(p.dir)).padStart(3,'0')}/${Math.round(p.spd)} kt · ${Math.round(p.temp)}°C${p.ts?'<br>Thunderstorm':''}${p.turb?'<br>Turbulence possible':''}${p.ice?'<br>Icing possible':''}`;
+ // one reading per model per point; a model with no temperature there is left out
+ const M=P.map((p,i)=>{const h=(Array.isArray(W)?W[i]:W).hourly,k=h.time.indexOf(new Date(+p.time+18e5).toISOString().slice(0,13)+':00');if(k<0)throw Error('no forecast for that date and time (about 16 days ahead at most)');
+  p.g=ground(p);p.alt=Math.max(p.alt,p.g);const R={};
+  for(const m in MODELS){const v=x=>h[`${x}_${m}`]?.[k]??null,temp=v(`temperature_${L}hPa`);if(temp==null)continue;
+   const wind=l=>v(`wind_speed_${l}hPa`)==null?null:vec(v(`wind_direction_${l}hPa`),v(`wind_speed_${l}hPa`)),a=wind(L),b=wind(L2),frz=v('freezing_level_height'),
+    r={temp,low:v('cloud_cover_low'),mid:v('cloud_cover_mid'),high:v('cloud_cover_high'),rain:v('precipitation'),ts:v('weather_code')>=95,vis:v('visibility'),frz:frz==null?null:frz*3.281,gust:v('wind_gusts_10m'),wind:a};
+   // indicators only: wind change with height, or strong gusts when flying low
+   r.turb=!!(a&&b)&&Math.hypot(a[0]-b[0],a[1]-b[1])/(Math.abs(HT[L]-HT[L2])/1000)>=5||p.alt-p.g<5000&&r.gust>=30;
+   r.ice=temp<=0&&temp>=-20&&(p.alt<6500?r.low:p.alt<20000?r.mid:r.high)>=50&&Math.abs(p.alt-cruise)<1;
+   R[m]=r}
+  return R});
+ const show=async()=>{const sel=model.value,have=Object.keys(MODELS).filter(m=>M.every(R=>R[m]));
+ P.forEach((p,i)=>{const rs=sel==='all'?Object.values(M[i]):[M[i][sel]].filter(Boolean);if(!rs.length)throw Error('this model has no forecast for that time or route, choose another');
+  const num=k=>rs.map(r=>r[k]).filter(x=>x!=null),max=k=>num(k).length?Math.max(...num(k)):null,min=k=>num(k).length?Math.min(...num(k)):null,w=num('wind');
+  for(const k of ['low','mid','high','rain','gust'])p[k]=max(k);
+  for(const k of ['ts','turb','ice'])p[k]=rs.some(r=>r[k]);
+  p.vis=min('vis');p.frz=min('frz');p.temp=num('temp').reduce((a,b)=>a+b,0)/num('temp').length;
+  const x=w.reduce((a,q)=>a+q[0],0)/w.length,y=w.reduce((a,q)=>a+q[1],0)/w.length;
+  p.spd=w.length?Math.hypot(x,y):null;p.dir=w.length?(Math.atan2(x,y)*180/Math.PI+360)%360:null});
+ // how many models show a hazard somewhere on the route
+ const agree=test=>`${have.filter(m=>P.some((p,i)=>test(M[i][m],p))).length}/${have.length}`;
+ const wt=p=>p.spd==null?'—':String(Math.round(p.dir)).padStart(3,'0')+'/'+Math.round(p.spd),tip=p=>`${Math.round(p.s)} NM · ${p.time.toISOString().slice(11,16)}Z<br>${Math.round(p.alt).toLocaleString('en-GB')} ft · wind ${wt(p)} kt · ${Math.round(p.temp)}°C${p.ts?'<br>Thunderstorm':''}${p.turb?'<br>Turbulence possible':''}${p.ice?'<br>Icing possible':''}`;
  const s3=(name,pts,z,o)=>({type:'scatter3d',name,x:pts.map(p=>p.lon),y:pts.map(p=>p.lat),z:pts.map(z),...o});
  const data=[{type:'surface',x:gx,y:gy,z:Z,showscale:false,hovertemplate:'ground %{z:.0f} ft<extra></extra>',cmin:0,cmax:8000,colorscale:[[0,'#2b6c99'],[.004,'#2b6c99'],[.006,'#c9b98a'],[.25,'#a98e5f'],[.6,'#7d5f3c'],[1,'#e8e2d8']]},
   s3('Flight path / المسار',P,p=>p.alt,{mode:'lines',line:{color:'#ff1493',width:8},text:P.map(tip),hoverinfo:'text'}),
   s3('Ground track',P,p=>p.g+150,{mode:'lines',line:{color:'#111',width:3},hoverinfo:'skip',showlegend:false}),
   s3('',[P[0],P[P.length-1]],p=>p.g+400,{mode:'markers+text',marker:{size:5,color:'#ff1493'},text:[route.A,route.B],textposition:'top center',textfont:{color:'#fff',size:14},showlegend:false})];
  const step=Math.ceil(P.length/6),wp=P.filter((_,i)=>i%step===Math.floor(step/2));
- data.push(s3('Wind kt / الرياح',wp,p=>p.alt,{mode:'text',text:wp.map(p=>String(Math.round(p.dir)).padStart(3,'0')+'/'+Math.round(p.spd)),textposition:'top center',textfont:{color:'#ffe066',size:12},hoverinfo:'skip'}));
+ data.push(s3('Wind kt / الرياح',wp,p=>p.alt,{mode:'text',text:wp.map(wt),textposition:'top center',textfont:{color:'#ffe066',size:12},hoverinfo:'skip'}));
  // cloud blocks: bigger means more cover
  for(const [k,z,name] of [['low',4000,'Low cloud / سحب منخفضة'],['mid',12000,'Medium cloud / متوسطة'],['high',26000,'High cloud / عالية']]){const c=P.filter(p=>p[k]>=25);
   if(c.length)data.push(s3(name,c,()=>z,{mode:'markers',opacity:.45,marker:{size:c.map(p=>6+p[k]/6),color:k==='low'?'#cfd4da':k==='mid'?'#e9ecef':'#fff'},text:c.map(p=>`${name} ${p[k]}%`),hoverinfo:'text'}))}
@@ -69,9 +82,9 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  for(const [,name,symbol,color,test,z] of FX){const c=P.filter(test);if(!c.length)continue;
   data.push(s3(name,c,z,{mode:'markers',marker:{symbol,color,size:7},text:c.map(tip),hoverinfo:'text'}));
   const R=[];c.forEach(p=>{const i=P.indexOf(p),r=R[R.length-1];r&&r[1]===i-1?r[1]=i:R.push([i,i])});
-  found.push(`<b style="color:${color}">${name}</b>: <span dir="ltr">${R.map(([a,b])=>`${Math.round(P[a].s)}${b>a?'–'+Math.round(P[b].s):''} NM`).join(', ')}</span>`)}
+  found.push(`<b style="color:${color}">${name}</b>${sel==='all'?` (${agree(test)} models)`:''}: <span dir="ltr">${R.map(([a,b])=>`${Math.round(P[a].s)}${b>a?'–'+Math.round(P[b].s):''} NM`).join(', ')}</span>`)}
  if(P.every(p=>p.frz!=null))data.push(s3('Freezing level / مستوى التجمد',P,p=>p.frz,{mode:'lines',line:{color:'#74c0fc',width:4,dash:'dash'},hoverinfo:'name'}));
- if(rain.length)found.push('<b style="color:#2f9bff">Rain / أمطار</b> on the route');
+ if(rain.length)found.push('<b style="color:#2f9bff">Rain / أمطار</b> on the route'+(sel==='all'?` (${agree(r=>r.rain>=.1)} models)`:''));
  const ax=title=>({title,color:'#dfe8f5',gridcolor:'#4a5b78',zerolinecolor:'#4a5b78'});
  msg.textContent='';Plotly.purge(plot);
  await Plotly.newPlot(plot,data,{height:620,margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'rgba(0,0,0,0)',font:{color:'#dfe8f5'},legend:{orientation:'h',y:-.02},
@@ -88,8 +101,12 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  slide.max=P.length-1;slide.value=0;info.textContent='';
  slide.oninput=()=>{const p=P[+slide.value],m=at(p);look({...home,center:m,eye:{x:m.x-.15,y:m.y-.55,z:m.z+.3}});info.innerHTML=tip(p)};
  ctl.hidden=false;
- list.innerHTML=`<h4>Along the route / على خط السير</h4>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Heights are exaggerated. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
+ list.innerHTML=`<h4>Along the route / على خط السير</h4><p><small>${sel==='all'?'Worst case of: '+have.map(m=>MODELS[m]).join(', ')+'. 2/5 means two of five models show it.':MODELS[sel]+(P.every(p=>p.vis==null)?' gives no visibility here.':'')}</small></p>${found.length?'<ul>'+found.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<p>No thunderstorm, turbulence, icing, rain or low visibility flagged. / لا توجد مؤثرات ظاهرة.</p>'}<p><small>Use the buttons to zoom, or drag to turn, pinch or scroll to zoom and tap a point for details. Slide to fly along the route. Heights are exaggerated. Terrain: AWS open terrain tiles. Forecast model estimates at your departure time, with a simplified climb and descent: advisory only, use the official briefing.</small></p>`;
+ };
+ model.onchange=()=>show().catch(x=>{Plotly.purge(plot);ctl.querySelector('.info').textContent='';list.innerHTML='';msg.textContent=x.message});
+ await show();
  }catch(x){msg.textContent='3D view failed: '+x.message}
  if(me===run)btn.disabled=false}
+for(const k in MODELS)model.add(new Option(MODELS[k],k));
 btn.onclick=draw;
 })();
