@@ -1,18 +1,79 @@
-// Free weather service (Open-Meteo) limits requests. Reuse answers for 30 minutes; when refused, wait and retry, or show a saved copy.
+// Free weather service (Open-Meteo) limits requests. Reuse answers for 30 minutes; when refused, use the NOAA GFS backup, or a saved copy.
 (()=>{
 const real=window.fetch.bind(window),FRESH=30*60e3,STALE=3*3600e3;let bar;
 const say=t=>{if(!bar){bar=document.createElement('div');bar.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#ffd34d;color:#000;border-radius:8px;padding:8px;text-align:center;font-size:14px';document.body.append(bar)}bar.textContent=t;bar.hidden=!t};
-const pause=ms=>new Promise(r=>setTimeout(r,ms));
+// Backup: our own copy of NOAA GFS (public domain), refreshed every 6 hours, answered in the same shape as Open-Meteo
+const WX='https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/',tiles={};let idx,idxAt=0;
+const index=async()=>{if(!idx||Date.now()-idxAt>6e5){const r=await real(WX+'index.json',{cache:'no-cache'});if(!r.ok)throw r.status;const j=await r.json();if(!idx||idx.run!==j.run)for(const k in tiles)delete tiles[k];idx=j;idxAt=Date.now()}return idx};
+const tile=(la,lo)=>tiles[la+'_'+lo]??=real(`${WX}t_${la}_${lo}.bin.gz?${idx.run}`).then(r=>{if(!r.ok)throw r.status;return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}).then(b=>new Int16Array(b)).catch(e=>{delete tiles[la+'_'+lo];throw e});
+async function point(lat,lon){const I=idx;if(lat<I.s||lat>I.n||lon<I.w||lon>I.e)throw Error('outside');
+ const la=Math.min(I.n-I.tile,I.s+Math.floor((lat-I.s)/I.tile)*I.tile),lo=Math.min(I.e-I.tile,I.w+Math.floor((lon-I.w)/I.tile)*I.tile),a=await tile(la,lo),
+  side=I.tile/I.d+1,fy=(lat-la)/I.d,fx=(lon-lo)/I.d,y=Math.min(side-2,Math.floor(fy)),x=Math.min(side-2,Math.floor(fx)),
+  corners=[[y,x,(1-fy+y)*(1-fx+x)],[y,x+1,(1-fy+y)*(fx-x)],[y+1,x,(fy-y)*(1-fx+x)],[y+1,x+1,(fy-y)*(fx-x)]],
+  num=Object.fromEntries(I.vars.map(([n,f],i)=>[n,[i,f]]));
+ const at=(v,t)=>{let sum=0,w=0;for(const [j,k,q] of corners){const z=a[(v*I.hours.length+t)*side*side+j*side+k];if(z!==-32768){sum+=z*(q+1e-6);w+=q+1e-6}}return w?sum/w:null};
+ // value of a stored field at a moment, straight line between forecast steps
+ return (name,ms)=>{if(!num[name])return null;const [v,f]=num[name],h=(ms-Date.parse(I.run))/36e5,H=I.hours;if(h<0||h>H[H.length-1])return null;
+  let t=0;while(t<H.length-2&&H[t+1]<h)t++;const p=at(v,t),q=at(v,t+1),k=(h-H[t])/(H[t+1]-H[t]);return p==null?q==null?null:q/f:q==null?p/f:(p+(q-p)*k)/f}}
+const KT=1.94384,round=(v,d=1)=>v==null?null:Math.round(v*10**d)/10**d;
+function reading(get,name,ms){
+ const wind=(u,v,dir)=>{const a=get(u,ms),b=get(v,ms);return a==null||b==null?null:dir?Math.round((Math.atan2(-a,-b)*180/Math.PI+360)%360):round(Math.hypot(a,b)*KT)};
+ let m;
+ if(m=name.match(/^(wind_speed|wind_direction)_(\d+)(m|hPa)$/)){const d=m[1]==='wind_direction';return m[3]==='hPa'?wind('u'+m[2],'v'+m[2],d):m[2]==='10'?wind('u10','v10',d):wind('u100','v100',d)}
+ if(m=name.match(/^temperature_(\d+)hPa$/))return round(get('t'+m[1],ms));
+ const t=get('t2',ms),td=get('td2',ms);
+ switch(name){
+  case 'temperature_2m':return round(t);case 'dew_point_2m':return round(td);
+  case 'relative_humidity_2m':return t==null||td==null?null:Math.round(100*Math.exp(17.62*td/(243.12+td)-17.62*t/(243.12+t)));
+  case 'wind_gusts_10m':{const g=get('gust',ms);return g==null?null:round(g*KT)}
+  case 'visibility':return round(get('vis',ms),0);case 'pressure_msl':{const p=get('msl',ms);return p==null?null:round(p/100)}case 'precipitation':return round(get('rain',ms),2);
+  case 'cloud_cover':return round(get('tcc',ms),0);case 'cloud_cover_low':return round(get('lcc',ms),0);case 'cloud_cover_mid':return round(get('mcc',ms),0);case 'cloud_cover_high':return round(get('hcc',ms),0);
+  case 'freezing_level_height':return round(get('frz',ms),0);
+  case 'weather_code':{const r=get('rain',ms),c=get('tcc',ms),v=get('vis',ms);if(r==null||c==null)return null;
+   return get('cape',ms)>=800&&r>=.5?95:r>=4?65:r>=.1?61:v<1000&&t-td<2?45:c>=85?3:c>=50?2:c>=20?1:0}
+  default:return null}}
+const offset=(tz,ms)=>{if(!tz||/^(gmt|utc)$/i.test(tz))return 0;const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'shortOffset'}).formatToParts(ms).find(x=>x.type==='timeZoneName').value.match(/([+-]\d+)/);return p?+p[1]*36e5:0};
+async function backup(url){
+ const U=new URL(url),q=U.searchParams,list=k=>(q.get(k)||'').split(',').filter(Boolean),lats=list('latitude').map(Number),lons=list('longitude').map(Number),many=o=>lats.length>1?o:o[0];
+ if(U.pathname==='/v1/elevation')return {run:'terrain',data:{elevation:await heights(lats,lons)}};
+ if(U.pathname!=='/v1/forecast')return null;
+ await index();
+ const tz=q.get('timezone'),off=offset(tz,Date.now()),local=ms=>new Date(ms+off).toISOString().slice(0,16),utc=s=>Date.parse(s+':00Z')-off,
+  day0=Date.parse(local(Date.now()).slice(0,10)+'T00:00Z'),now=Math.floor(Date.now()/36e5)*36e5;
+ let first=day0-off,hours=24*(+q.get('forecast_days')||7);
+ if(q.get('forecast_hours')){first=now;hours=+q.get('forecast_hours')}
+ if(q.get('start_date')){first=utc(q.get('start_date')+'T00:00');hours=(utc(q.get('end_date')+'T00:00')-first)/36e5+24}
+ if(q.get('start_hour')){first=utc(q.get('start_hour'));hours=(utc(q.get('end_hour'))-first)/36e5+1}
+ const times=[...Array(Math.max(1,Math.min(384,Math.round(hours))))].map((_,i)=>first+i*36e5),models=list('models'),
+  // only GFS has data here: other requested models come back empty so they are never counted as agreeing
+  keys=name=>models.length?models.map(m=>[name+'_'+m,m.startsWith('gfs')]):[[name,true]];
+ const data=await Promise.all(lats.map(async(lat,i)=>{const get=await point(lat,lons[i]),o={latitude:lat,longitude:lons[i],utc_offset_seconds:off/1000,elevation:0},
+  series=(n,ts)=>ts.map(ms=>reading(get,n,ms));
+  if(q.get('hourly')){o.hourly={time:times.map(local)};for(const n of list('hourly'))for(const [k,real_] of keys(n))o.hourly[k]=real_?series(n,times):times.map(()=>null)}
+  if(q.get('current')){o.current={time:local(now)};for(const n of list('current'))o.current[n]=reading(get,n,Date.now())}
+  if(q.get('daily')){const days=[...new Set(times.map(t=>local(t).slice(0,10)))];o.daily={time:days};
+   const per=(n,f)=>days.map(d=>{const v=series(n,times.filter(t=>local(t).startsWith(d))).filter(x=>x!=null);return v.length?f(v):null}),
+    max=v=>Math.max(...v),min=v=>Math.min(...v),sum=v=>round(v.reduce((a,b)=>a+b,0),1),dir=v=>Math.round((Math.atan2(v.reduce((a,d)=>a+Math.sin(d*Math.PI/180),0),v.reduce((a,d)=>a+Math.cos(d*Math.PI/180),0))*180/Math.PI+360)%360),
+    D={visibility_min:['visibility',min],wind_gusts_10m_max:['wind_gusts_10m',max],wind_speed_10m_max:['wind_speed_10m',max],wind_direction_10m_dominant:['wind_direction_10m',dir],weather_code:['weather_code',max],temperature_2m_max:['temperature_2m',max],temperature_2m_min:['temperature_2m',min],precipitation_sum:['precipitation',sum]};
+   for(const n of list('daily'))for(const [k,real_] of keys(n))o.daily[k]=real_&&D[n]?per(...D[n]):days.map(()=>null)}
+  return o}));
+ return {run:idx.run.slice(5,16).replace('T',' ')+'Z',data:many(data)}}
+// ground height from the open terrain tiles when the elevation service is full
+async function heights(lats,lons){const Z=9,cache={};
+ return Promise.all(lats.map(async(a,i)=>{const x=(lons[i]+180)/360*2**Z,y=(1-Math.asinh(Math.tan(a*Math.PI/180))/Math.PI)/2*2**Z,k=Math.floor(x)+'/'+Math.floor(y);
+  const d=await (cache[k]??=real(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${k}.png`).then(r=>r.blob()).then(createImageBitmap).then(img=>{const g=new OffscreenCanvas(256,256).getContext('2d');g.drawImage(img,0,0);return g.getImageData(0,0,256,256).data}));
+  const p=(Math.floor(y%1*256)*256+Math.floor(x%1*256))*4;return Math.round(d[p]*256+d[p+1]+d[p+2]/256-32768)}))}
 window.fetch=async(u,o)=>{
  const url=String(u.url||u);if(!/\/\/(api|air-quality-api)\.open-meteo\.com\//.test(url))return real(u,o);
  const ttl=url.includes('/v1/elevation')?30*24*3600e3:FRESH,box=await window.caches?.open('om').catch(()=>null),
   old=await box?.match(url),age=old?Date.now()-old.headers.get('x-at'):Infinity;
  if(age<ttl)return old;
  let r=await real(u,o);
- if(r.status===429){const why=await r.clone().text().catch(()=>'');
-  if(!/hourly|daily|monthly/i.test(why)){say('Weather service busy, trying again in one minute… / خدمة الطقس مشغولة، إعادة المحاولة بعد دقيقة');await pause(62e3);r=await real(u,{...o,signal:undefined});say('')}
-  if(r.status===429&&age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}}
- if(r.status===429&&/daily/i.test(await r.clone().text().catch(()=>'')))say("Today's free weather limit for this connection is used up. It should reset after 02:00 Cairo time. / انتهى الحد اليومي المجاني، ويتجدد بعد الساعة ٢ صباحًا بتوقيت القاهرة");
+ if(r.status===429){
+  const alt=await backup(url).catch(()=>null);
+  if(alt){say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run}. / تستخدم الآن المصدر الاحتياطي NOAA GFS`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
+  if(age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}
+  say('The free weather service is full and the backup does not cover this request. / الخدمة ممتلئة والمصدر الاحتياطي لا يغطي هذا الطلب')}
  if(r.ok&&box)box.put(url,new Response(await r.clone().blob(),{headers:{'content-type':'application/json','x-at':Date.now()}})).catch(()=>{});
  return r};
 })();

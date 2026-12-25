@@ -53,7 +53,8 @@ def read(path, cube, t, seen):
             name, kind, level = codes_get(g, 'shortName'), codes_get(g, 'typeOfLevel'), codes_get(g, 'level')
             avg = codes_get(g, 'stepType') != 'instant'
             for i, (_, short, k, p, factor) in enumerate(VARS):
-                if avg or name != short or (k and kind != k) or (p and level != p):
+                wind100 = short in ('100u', '100v') and name == short[-1] and kind == 'heightAboveGround' and level == 100
+                if avg or not (wind100 or name == short and (not k or kind == k) and (not p or level == p)):
                     continue
                 lat, lon, val = (codes_get_array(g, x) for x in ('latitudes', 'longitudes', 'values'))
                 y = np.rint((lat - S) / D).astype(int)
