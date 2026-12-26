@@ -123,7 +123,8 @@ const weather=async(u,o)=>{
  const ttl=url.includes('/v1/elevation')?30*24*3600e3:FRESH,box=await window.caches?.open('om').catch(()=>null),
   old=await box?.match(url),age=old?Date.now()-old.headers.get('x-at'):Infinity;
  if(age<ttl)return old;
- let r=await real(u,o);
+ let r;
+ try{r=await real(u,o)}catch(e){const alt=await backup(url).catch(()=>null);if(!alt)throw e;return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
  if(r.status===429){
   const alt=await backup(url).catch(()=>null);
   if(alt){if(alt.norway)say('Main and NOAA backup are not available here: using MET Norway (CC BY 4.0). No visibility or upper winds from this source, check METAR and TAF. / لا توجد بيانات رؤية أو رياح علوية من هذا المصدر، راجع METAR وTAF');else if(alt.run!=='terrain')say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}

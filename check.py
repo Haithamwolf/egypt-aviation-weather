@@ -89,6 +89,17 @@ def check_backup(obs):
         if o['vis'] is not None and o['vis'] < 5000 and (vis is None or vis >= 10000):
             notes.append(f'{code} reports {o["vis"]} m visibility that the backup model does not show.')
 
+def check_alerts():
+    """The push alert service must have run in the last hour."""
+    try:
+        at = json.loads(get('https://jvydyavhfnbysbtijdji.supabase.co/functions/v1/alerts'))['lastRun']
+        age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(at.replace('Z', '+00:00'))
+        if age > dt.timedelta(hours=1):
+            problems.append(f'Alert notifications have not run since {at[:16]}Z.')
+    except Exception as ex:
+        problems.append(f'Alert service could not be checked: {type(ex).__name__}')
+
+
 def check_files():
     for page in ('index.html', 'flight.html'):
         html = get(SITE + page).decode('utf-8')
@@ -168,7 +179,7 @@ def check_scripts():
 
 obs = {}
 for label, job in [('forecasts (TAF)', check_taf), ('data sources', check_sources), ('satellite and terrain', check_outside),
-                   ('manuals', check_manuals), ('page code', check_scripts),('official reports', lambda: obs.update(check_metar())), ('backup weather', lambda: check_backup(obs)),
+                   ('manuals', check_manuals), ('page code', check_scripts),('official reports', lambda: obs.update(check_metar())), ('backup weather', lambda: check_backup(obs)), ('alert service', check_alerts),
                    ('site pages', check_files), ('NOTAM list', lambda: check_age('notams.json', 36, 'NOTAM list')),
                    ('SIGMET list', lambda: check_age('sigmets.json', 24, 'SIGMET list'))]:
     try:
