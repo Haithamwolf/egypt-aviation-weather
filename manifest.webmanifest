@@ -1,0 +1,1 @@
+{"name":"Egypt Aviation Weather | طقس الطيران","short_name":"Egypt Wx","start_url":"./","scope":"./","display":"standalone","background_color":"#0b1f3a","theme_color":"#0b1f3a","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}],"shortcuts":[{"name":"Flight folder / ملف الرحلة","url":"flight.html"}]}
