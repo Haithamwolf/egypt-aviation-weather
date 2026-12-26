@@ -18,7 +18,7 @@
 <button type="button" style="${btn}" data-a="off">Turn off and delete / إيقاف وحذف</button>
 <p role="status" style="font-weight:700"></p>
 <p><small>Checked every 15 minutes; alerts can be late or missed. No alert does not mean it is safe to fly. Saved on the server: your phone's notification address and chosen airports only. Your location stays on this phone. On iPhone, add the app to the home screen first. / لا يعني عدم وصول تنبيه أن الطقس آمن.</small></p>`);
-    at.before(box);
+    (document.querySelector('a[href="flight.html"]')?.parentElement || at).after(box);
     const boxes = [...box.querySelectorAll('input')], status = box.querySelector('[role=status]'), say = t => status.textContent = t;
     let saved = []; try { saved = JSON.parse(localStorage.getItem('alertAirports')) || []; } catch (_) {}
     boxes.forEach(b => b.checked = saved.includes(b.value));
