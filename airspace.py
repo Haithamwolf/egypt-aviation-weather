@@ -33,6 +33,12 @@ if __name__ == '__main__':
         except urllib.error.URLError as ex:
             print(u, ex)
     else:
+        for u in ('https://storage.openaip.net/openaip-system-exports/?list-type=2&prefix=eg',
+                  'https://s3.openaip.net/openaip-system-exports?list-type=2&prefix=eg'):
+            try:
+                print(u, urllib.request.urlopen(u, timeout=60).read(3000).decode())
+            except urllib.error.URLError as ex:
+                print(u, ex)
         raise SystemExit('openAIP could not be downloaded; the last copy stays')
     areas = pick(geo)
     print(len(geo['features']), 'airspaces,', len(areas), 'kept;', sorted({f['properties'].get('type') for f in geo['features']}))
