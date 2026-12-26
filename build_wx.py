@@ -78,7 +78,7 @@ def save(folder, cube, run, names):
 def ecmwf():
     """ECMWF IFS open data (CC BY 4.0): a second opinion. It has no visibility, gusts or freezing level here."""
     from ecmwf.opendata import Client
-    client = Client(source='aws')
+    client = Client(source='google')  # the AWS copy answers 503 until the job times out
     run = client.latest(type='fc', step=HOURS[-1], param='2t')
     surf = {'t2': '2t', 'td2': '2d', 'u10': '10u', 'v10': '10v', 'u100': '100u', 'v100': '100v', 'msl': 'msl',
             'rain': 'tp', 'tcc': 'tcc', 'lcc': 'lcc', 'mcc': 'mcc', 'hcc': 'hcc'}
