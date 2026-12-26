@@ -1,5 +1,5 @@
 """Egypt's restricted, danger and prohibited areas from openAIP (openaip.net, CC BY-NC 4.0, community data, not official)."""
-import json, datetime, urllib.request, urllib.error
+import json, re, datetime, urllib.request, urllib.error
 
 URLS = ['https://storage.openaip.net/openaip-system-exports/eg_asp.geojson', 'https://s3.openaip.net/openaip-system-exports/eg_asp.geojson']
 KINDS = {1: 'Restricted', 2: 'Danger', 3: 'Prohibited', 8: 'Temporary reserved', 9: 'Temporary segregated', 17: 'Alert', 18: 'Warning'}
@@ -36,7 +36,7 @@ if __name__ == '__main__':
         for u in ('https://storage.openaip.net/openaip-system-exports/?list-type=2&prefix=eg',
                   'https://s3.openaip.net/openaip-system-exports?list-type=2&prefix=eg'):
             try:
-                print(u, urllib.request.urlopen(u, timeout=60).read(3000).decode())
+                print(u, re.findall(r'<Key>([^<]+)</Key>', urllib.request.urlopen(u, timeout=60).read().decode()))
             except urllib.error.URLError as ex:
                 print(u, ex)
         raise SystemExit('openAIP could not be downloaded; the last copy stays')
