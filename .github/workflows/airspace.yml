@@ -1,0 +1,19 @@
+name: airspace
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+  push:
+    paths: [airspace.py, .github/workflows/airspace.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 airspace.py
+      - run: |
+          git config user.name bot && git config user.email bot@users.noreply.github.com
+          git add openaip.json
+          git diff --cached --quiet || { git commit -qm "openAIP areas" && git pull -q --rebase && git push -q; }
