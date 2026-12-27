@@ -34,7 +34,12 @@ async function suggestLeg(a,b,o){
  if(o.vfr){try{const r=await o.vfr(a,b);return {pts:r.pts,stops:r.turns.slice(1,-1).map(t=>({p:r.pts[t],via:'DCT',wp:1}))}}catch(_){return {pts:straight(a,b),stops:[],failed:1}}}
  const s0=suggestRoute(o.vors,a,b),s=s0&&s0.fix.length?extendRoute(s0,o.vors,a,b):s0;
  if(!s||!s.fix.length)return {pts:straight(a,b),stops:[]};
- return {pts:[a,...s.fix.map(v=>v.p),b],stops:s.fix.map(v=>({id:v.id,p:v.p,via:v.awy}))}}
+ const f=noZigzag(a,b,s.fix.map(v=>({id:v.id,p:v.p,via:v.awy})));
+ return {pts:[a,...f.map(v=>v.p),b],stops:f}}
+// drop suggested points that bend the leg by more than 45°, sharpest first; the next one is then flown direct
+function noZigzag(a,b,f){for(;;){const at=[a,...f.map(v=>v.p),b];let worst=45,k=-1;
+ for(let i=0;i<f.length;i++){if(gc(at[i],at[i+1]).nm<1||gc(at[i+1],at[i+2]).nm<1)continue;const d=Math.abs((course(at[i+1],at[i+2])-course(at[i],at[i+1])+540)%360-180);if(d>worst){worst=d;k=i}}
+ if(k<0)return f;f.splice(k,1);if(f[k])f[k].via='DCT'}}
 // mode: 'mine' = only my points; 'auto' = the system's route, my points ignored; 'both' = my points, suggestions in between.
 async function buildRoute(mode,A,B,mine,o){
  const {pts:own,far}=mode==='auto'?{pts:[],far:[]}:expand(mine,A,B),at=[A,...own.map(m=>m.p),B],path=[],stops=[];let failed=0;

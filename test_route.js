@@ -19,5 +19,7 @@ const assert=require('assert'),DB=JSON.parse(fs.readFileSync('fldata.json'));
  for(const r of [m,a,x]){near(r.path[0],A);near(r.path[r.path.length-1],B)}
  const w=parsePoint('L550',DB,{},C,'airway');assert(w.awy==='L550');assert.strictEqual(parsePoint('CVO',DB,{},C,'airport'),null);
  for(const md of ['mine','both']){const r=await buildRoute(md,A,B,[w],o);assert(r.stops.filter(s=>s.via==='L550').length>1,'airway')}
+ const lx=parsePoint('LXR',DB,{},C),z=await buildRoute('both',[DB.ap.HECA[3],DB.ap.HECA[4]],[DB.ap.HESN[3],DB.ap.HESN[4]],[lx],o),ids=z.stops.map(s=>s.id);
+ assert(!ids.includes('ORBIB')&&!ids.includes('DANOG'),'zigzag '+ids);
  console.log('ok',{auto:a.stops.map(s=>s.id+' '+s.via),both:x.stops.map(s=>s.id+' '+s.via)})
 })().catch(e=>{console.error(e);process.exit(1)})`);
