@@ -33,8 +33,8 @@ return {dir:deg(Math.atan2(u,w)),spd:Math.hypot(u,w),t:mix(v('temperature',lo[0]
 function corridor(G){const n=Math.min(32,Math.max(6,Math.round(G.nm/12))),W=Math.min(10,Math.max(4,G.nm*0.035));
 return [...Array(n+1)].map((_,i)=>{const p=G.at(i/n);if(!i||i===n)return [p];const c=rad(course(G.at((i-1)/n),G.at((i+1)/n))+90);
 return [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(k=>[p[0]+k*W*Math.cos(c)/60,p[1]+k*W*Math.sin(c)/60/Math.cos(rad(p[0]))])})}
-function lowRoute(rows,elev,maxFt){const off=(i,j)=>rows[i].length>1?j-6:0;let cur=[{c:0,path:[0]}];
-for(let i=1;i<rows.length;i++)cur=rows[i].map((p,j)=>{const e=elev[i][j],w=1+e/3000+(e+500>maxFt?25:0);let b=null;
+function lowRoute(rows,elev,maxFt,wx){const off=(i,j)=>rows[i].length>1?j-6:0;let cur=[{c:0,path:[0]}];
+for(let i=1;i<rows.length;i++)cur=rows[i].map((p,j)=>{const e=elev[i][j],w=1+e/3000+(e+500>maxFt?25:0)+(wx?wx[i][j]:0);let b=null;
 cur.forEach((q,h)=>{if(!q||Math.abs(off(i,j)-off(i-1,h))>2)return;const c=q.c+gc(rows[i-1][h],p).nm*w;if(!b||c<b.c)b={c,path:[...q.path,j]}});return b});
 const js=cur[0].path,o=js.map((j,i)=>off(i,j));
 return {pts:js.map((j,i)=>rows[i][j]),turns:js.map((_,i)=>i).filter(i=>!i||i===js.length-1||o[i]-o[i-1]!==o[i+1]-o[i])}}

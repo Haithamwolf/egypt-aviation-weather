@@ -1,11 +1,23 @@
-// Optional exit point after take-off and entry point before landing, picked on the map. Uses pickPin from flightui.js.
-for(const [id,pin,of,after,label] of [['xp','PIN3','from','to','Exit point from departure (optional) / نقطة الخروج من مطار الإقلاع'],['ep','PIN4','to','xp','Entry point to destination (optional) / نقطة الدخول لمطار الوصول']]){
- const l=document.createElement('label');l.innerHTML=`${label}<span style="display:flex;gap:6px"><input id="${id}" readonly placeholder="none / لا يوجد"><button type="button" aria-label="Pick on the map / اختر من الخريطة" style="float:none;font-size:20px;min-width:52px;margin:0">📍</button><button type="button" aria-label="Clear / مسح" style="float:none;min-width:44px;margin:0">✕</button></span>`;
- $(after).closest('label').after(l);
- const i=$(id),[pick,clear]=l.querySelectorAll('button');
- // pickPin writes the pin id into .value once the point is confirmed
- pick.onclick=()=>pickPin({get value(){return i.dataset.on?pin:''},set value(v){i.dataset.on=1;i.value=DB.ap[v][1]}},pin,$(of));
- clear.onclick=()=>{delete i.dataset.on;i.value=''};$(of).addEventListener('change',clear.onclick)}
+// Own route points between From and To, then one of three route choices. Uses pickPin from flightui.js and parsePoint from route.js.
+const VIA=[];
+{const box=document.createElement('div');box.innerHTML=`<label>Points on the way / نقاط الطريق<select id="vt">${[['any','Any kind / أي نوع'],['airport','Airport or aerodrome / مطار'],['fix','Fix (waypoint) / نقطة ملاحية'],['vor','VOR'],['airway','Airway / ممر جوي'],['coordinates','Coordinates / إحداثيات'],['map','Pin on the map / من الخريطة']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select><span style="display:flex;gap:6px"><input id="vp" list="vplist" autocomplete="off" placeholder="Type or choose / اكتب أو اختر" style="min-width:0;flex:1"><button type="button" style="float:none;margin:0;white-space:nowrap">➕ Add / أضف</button><button type="button" aria-label="Pick on the map / اختر من الخريطة" style="float:none;font-size:20px;min-width:52px;margin:0">📍</button></span></label><datalist id="vplist"></datalist><p><small>Coordinates like 3007N03125E or 30.12 31.40. Add as many as you like, in flying order.</small></p><p class="warn" style="color:#000" hidden></p><ol style="list-style:none;padding:0"></ol><fieldset style="border:1px solid #9cf;border-radius:8px"><legend>Route choice / اختيار المسار</legend>${[['mine','My points only, with advice / نقاطي فقط مع التنبيهات'],['auto','System suggestion (terrain, weather, airways) / اقتراح النظام'],['both','My points + suggestions between them / نقاطي مع الاقتراحات']].map(([v,t],k)=>`<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="rmode" value="${v}"${k?'':' checked'} style="width:22px;height:22px;flex:none">${t}</label>`).join('')}<small>With no points added, the system suggestion is used.</small></fieldset>`;
+ $('to').closest('label').after(box);
+ const i=box.querySelector('#vp'),[add,map]=box.querySelectorAll('button'),warn=box.querySelector('p.warn'),list=box.querySelector('ol');
+ const draw=()=>list.replaceChildren(...VIA.map((v,k)=>{const li=document.createElement('li');li.innerHTML=`<span style="flex:1"><span dir="ltr">${k+1}. ${esc(v.id)}</span> <small>${v.kind}</small></span>`;li.style.cssText='display:flex;align-items:center;gap:4px';
+  for(const [t,label,fn] of [['↑','Up / فوق',()=>k&&VIA.splice(k-1,2,VIA[k],VIA[k-1])],['↓','Down / تحت',()=>VIA.splice(k,2,...[VIA[k+1],VIA[k]].filter(Boolean))],['✕','Remove / مسح',()=>VIA.splice(k,1)]]){
+   const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-label',label);b.style.cssText='float:none;width:auto;min-width:40px;margin:2px';b.onclick=()=>{fn();draw()};li.append(b)}return li}));
+ const name=p=>`${Math.abs(p[0]).toFixed(3)}${p[0]<0?'S':'N'} ${Math.abs(p[1]).toFixed(3)}${p[1]<0?'W':'E'}`;
+ window.addPoint=(pt)=>{VIA.push({...pt,id:pt.id||name(pt.p)});i.value='';warn.hidden=true;draw()};
+ window.takePoint=async()=>{if(!i.value.trim())return true;await ready;let kml={};try{kml=JSON.parse(localStorage.getItem('mywp'))||{}}catch(_){}
+  const last=VIA[VIA.length-1],dep=DB.ap[code($('from').value)],pt=parsePoint(i.value,DB,kml,last&&last.p?last.p:dep?[dep[3],dep[4]]:[30.1,31.4],kind.value==='map'?'any':kind.value);
+  if(!pt){warn.textContent=`Point not found: ${i.value}. Check the kind chosen above, then use an ICAO code, VOR, fix, airway or coordinates. / النقطة غير موجودة`;warn.hidden=false;return false}addPoint(pt);return true};
+ add.onclick=takePoint;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();takePoint()}};
+ map.onclick=()=>pickPin({get value(){return ''},set value(v){const a=DB.ap[v];addPoint({p:[a[3],a[4]],kind:'map point'})}},'PIN3',VIA.length?$('to'):$('from'));
+ const kind=box.querySelector('#vt'),choices={airport:()=>Object.entries(DB.ap).filter(([k])=>k.startsWith('HE')).map(([k,a])=>[k,a[1]||a[0]]),fix:()=>awpList().map(f=>[f.id,'fix']),vor:()=>[...new Set(DB.vor.map(v=>v[0]))].map(v=>[v,'VOR']),airway:()=>airways().map(r=>[r,'airway'])};
+ const fill=()=>{const f=choices[kind.value];box.querySelector('datalist').replaceChildren(...(f?f():kind.value==='any'?Object.values(choices).flatMap(c=>c()):[]).map(([v,t])=>new Option(t,v)));
+  i.placeholder=kind.value==='coordinates'?'3007N03125E or 30.12 31.40':kind.value==='map'?'Press 📍 to choose / اضغط 📍':'Type or choose / اكتب أو اختر'};
+ kind.onchange=()=>{i.value='';fill();if(kind.value==='map')map.click()};ready.then(fill)}
+const routeMode=()=>document.querySelector('[name=rmode]:checked').value;
 
 // The pilot's own waypoints (a KML exported from ForeFlight or Google Earth). Read in the browser and kept on this device only.
 {const box=document.createElement('details');box.innerHTML=`<summary>My waypoints / نقاطي (KML)</summary><p><small>Read on this device and saved here only, never uploaded or published. Choosing a point sends its position to the free weather and map services, as a map pin does. / تُحفظ على جهازك فقط.</small></p><input type="file" accept=".kml"><input list="mywps" placeholder="Name / الاسم" autocomplete="off"><datalist id="mywps"></datalist><p></p><small></small>`;
@@ -21,11 +33,10 @@ for(const [id,pin,of,after,label] of [['xp','PIN3','from','to','Exit point from 
    if(!name||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
    let key=name;for(let i=2;found[key];i++)key=`${name} (${i})`;found[key]=[lat,lon]}
   if(!Object.keys(found).length){note.textContent='No points found in that file / لم يتم العثور على نقاط';return}W=found;save()};
- for(const [label,pin,field] of [['From / من','PIN1','from'],['To / إلى','PIN2','to'],['Exit / خروج','PIN3','xp'],['Entry / دخول','PIN4','ep'],['Delete all / مسح الكل']]){
+ for(const [label,pin,field] of [['From / من','PIN1','from'],['To / إلى','PIN2','to'],['Add point / أضف نقطة','via'],['Delete all / مسح الكل']]){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='float:none;margin:3px;min-height:40px';row.append(b);
   b.onclick=async()=>{if(!pin){W={};return save()}
    const at=W[pick.value];if(!at){note.textContent='Choose a name from the list / اختر اسمًا من القائمة';return}
-   await ready;await setPin(pin,...at);DB.ap[pin][0]=DB.ap[pin][1]=pick.value;const x=$(field);
-   if(pin<'PIN3'){x.value=pin;x.dispatchEvent(new Event('change'))}else{x.dataset.on=1;x.value=pick.value}
+   await ready;if(pin==='via')addPoint({id:pick.value,p:at,kind:'saved'});else{await setPin(pin,...at);DB.ap[pin][0]=DB.ap[pin][1]=pick.value;const x=$(field);x.value=pin;x.dispatchEvent(new Event('change'))}
    note.textContent=`${pick.value}: ${label}`}}
  show()}
