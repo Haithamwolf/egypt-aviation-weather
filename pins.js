@@ -4,6 +4,7 @@ const VIA=[];
  $('to').closest('label').after(box);
  const i=box.querySelector('#vp'),[add,map]=box.querySelectorAll('button'),warn=box.querySelector('p.warn'),list=box.querySelector('ol');
  const draw=()=>list.replaceChildren(...VIA.map((v,k)=>{const li=document.createElement('li');li.innerHTML=`<span style="flex:1"><span dir="ltr">${k+1}. ${esc(v.id)}</span> <small>${v.kind}</small></span>`;li.style.cssText='display:flex;align-items:center;gap:4px';
+  const lv=document.createElement('input');lv.type='number';lv.value=v.lv||'';lv.placeholder=$('rules').value==='V'?'ft':'FL';lv.setAttribute('aria-label','Level from this point / الارتفاع من هذه النقطة');lv.style.cssText='width:88px;min-width:0;margin:2px';lv.oninput=()=>v.lv=lv.value;li.append(lv);
   for(const [t,label,fn] of [['↑','Up / فوق',()=>k&&VIA.splice(k-1,2,VIA[k],VIA[k-1])],['↓','Down / تحت',()=>VIA.splice(k,2,...[VIA[k+1],VIA[k]].filter(Boolean))],['✕','Remove / مسح',()=>VIA.splice(k,1)]]){
    const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-label',label);b.style.cssText='float:none;width:auto;min-width:40px;margin:2px';b.onclick=()=>{fn();draw()};li.append(b)}return li}));
  const name=p=>`${Math.abs(p[0]).toFixed(3)}${p[0]<0?'S':'N'} ${Math.abs(p[1]).toFixed(3)}${p[1]<0?'W':'E'}`;
@@ -18,6 +19,11 @@ const VIA=[];
   i.placeholder=kind.value==='coordinates'?'3007N03125E or 30.12 31.40':kind.value==='map'?'Press 📍 to choose / اضغط 📍':'Type or choose / اكتب أو اختر'};
  kind.onchange=()=>{i.value='';fill();if(kind.value==='map')map.click()};ready.then(fill)}
 const routeMode=()=>document.querySelector('[name=rmode]:checked').value;
+{const box=document.createElement('fieldset');box.style.cssText='border:1px solid #9cf;border-radius:8px';
+ box.innerHTML=`<legend>Level choice / اختيار الارتفاع</legend>${[['mine','My levels only, with advice / ارتفاعاتي فقط مع التنبيهات'],['auto','System suggestion (terrain, weather, wind) / اقتراح النظام'],['both','My levels + suggestions for the rest / ارتفاعاتي مع الاقتراحات']].map(([v,t],k)=>`<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="lmode" value="${v}"${k?'':' checked'} style="width:auto;margin:0"> ${t}</label>`).join('')}<p><small>Flight level above is the level at departure. To change level on the way, add a point and type the level next to it. Left blank: option 1 keeps the earlier level, option 3 suggests one.</small></p>`;
+ $('fl').closest('label').after(box);
+ $('rules').addEventListener('change',()=>{for(const v of VIA)v.lv='';for(const e of document.querySelectorAll('ol input[type=number]')){e.value='';e.placeholder=$('rules').value==='V'?'ft':'FL'}})}
+const levelMode=()=>document.querySelector('[name=lmode]:checked').value;
 
 // The pilot's own waypoints (a KML exported from ForeFlight or Google Earth). Read in the browser and kept on this device only.
 {const box=document.createElement('details');box.innerHTML=`<summary>My waypoints / نقاطي (KML)</summary><p><small>Read on this device and saved here only, never uploaded or published. Choosing a point sends its position to the free weather and map services, as a map pin does. / تُحفظ على جهازك فقط.</small></p><input type="file" accept=".kml"><input list="mywps" placeholder="Name / الاسم" autocomplete="off"><datalist id="mywps"></datalist><p></p><small></small>`;
