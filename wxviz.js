@@ -54,16 +54,18 @@ function metarViz(txt,a){const s=read(String(txt).split(/\s(?:RMK|NOSIG|BECMG|TE
  card(T('Visibility','الرؤية',a),`<b style="font-size:1.3em"><bdi>${s.vis==null?'–':km(s.vis)+' km'}</bdi></b><div style="height:12px;border-radius:6px;background:#e4e8f0;overflow:hidden"><div style="height:12px;width:${s.vis==null?0:Math.max(4,Math.min(100,s.vis/100))}%;background:${c||'#999'}"></div></div>${s.wx?.length?`<div>${wxTx(s.wx,a)}</div>`:''}`)+
  card(T('Cloud (height above airport)','السحب (الارتفاع فوق المطار)',a),clTx(s,a))+
  card(T('Temperature / pressure','الحرارة / الضغط',a),`<b style="font-size:1.3em">🌡 <bdi>${s.temp??'–'}°C</bdi></b><div><bdi>${T('dew point','نقطة الندى',a)} ${s.dew??'–'}°</bdi></div><div><bdi>QNH ${s.qnh??'–'}</bdi></div>`)+'</div>'}
-function tafViz(txt,a,now){const t=parseTaf(txt,now);if(!t)return '';const {main,changes}=timeline(t),span=t.to-t.from,
- pos=d=>Math.max(0,Math.min(100,(d-t.from)/span*100)),
+function tafViz(txt,a,now){const t=parseTaf(txt,now);if(!t)return '';const {main,changes}=timeline(t),nowP=now||new Date(),
+ // a TAF issued ahead of time has not started yet: begin the axis at now so the red line still shows
+ start=nowP<t.from&&t.from-nowP<216e5?nowP:t.from,span=t.to-start,
+ pos=d=>Math.max(0,Math.min(100,(d-start)/span*100)),
  hm=d=>d.toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}),
  dm=d=>d.toLocaleDateString(a?'ar-EG':'en-GB',{timeZone:'Africa/Cairo',weekday:'short'}),
  tx=(s,c)=>[c.wind&&windTx(s.wind,a),c.vis!=null&&(c.cavok?'CAVOK':`${T('vis','رؤية',a)} <bdi>${km(s.vis)} km</bdi>`),c.wx&&!c.cavok&&(wxTx(s.wx,a)||T('weather ends','انتهاء الظاهرة',a)),c.cl&&!c.cavok&&(s.cl.length?s.cl.map(k=>`<bdi>${k.a} ${k.ft??''} ft ${k.t}</bdi>`).join(' '):T('no significant cloud','لا سحب مؤثرة',a))].filter(Boolean).join(' · '),
- nowP=(now||new Date()),mark=nowP>t.from&&nowP<t.to?`<div style="position:absolute;top:0;bottom:0;left:${pos(nowP)}%;border-left:3px solid #c0392b"></div>`:'',
+ mark=nowP>=start&&nowP<t.to?`<div style="position:absolute;top:0;bottom:0;left:${pos(nowP)}%;border-left:3px solid #c0392b"></div>`:'',
  bar=(f,e,c,dash)=>`<div dir="ltr" style="position:relative;height:16px;background:#e4e8f0;border-radius:4px"><div style="position:absolute;top:0;bottom:0;left:${pos(f)}%;width:${pos(e)-pos(f)}%;background:${c||'#999'};border:1px ${dash?'dashed':'solid'} #14243d;border-radius:4px;box-sizing:border-box"></div>${mark}</div>`,
  row=(label,f,e,s,c,dash)=>`<div style="margin:6px 0"><div><b><bdi>${dm(f)} ${hm(f)}</bdi> – <bdi>${dm(e)==dm(f)?'':dm(e)+' '}${hm(e)}</bdi></b>${label?` <b style="border:1px solid #14243d;border-radius:5px;padding:0 5px">${label}</b>`:''} ${tx(s,c)}</div>${bar(f,e,colour(s),dash)}</div>`,
  lab=y=>{const p=y.match(/PROB(\d\d)/),tmp=/TEMPO/.test(y);return y=='BECMG'?T('changing to','يتحول إلى',a):p?`${p[1]}% ${T(tmp?'chance, at times':'chance',tmp?'احتمال، أحياناً':'احتمال',a)}`:T('at times','أحياناً',a)},
- ticks=[0,.25,.5,.75,1].map(k=>`<span>${hm(new Date(+t.from+span*k))}</span>`).join('');
+ ticks=[0,.25,.5,.75,1].map(k=>`<span>${hm(new Date(+start+span*k))}</span>`).join('');
  return `<p style="margin:10px 0 2px"><b>${T('Forecast (TAF), Cairo time','التوقعات (تاف)، بتوقيت القاهرة',a)}</b></p><div style="border:1px solid #9aa7bd;border-radius:10px;padding:6px 8px;background:#fff;color:#14243d"><small>${T('Main conditions','الحالة الأساسية',a)}</small>${main.map(m=>row('',m.from,m.to,m.s,m.s)).join('')}${changes.length?`<small>${T('Changes (dashed bar)','التغيرات (الشريط المتقطع)',a)}</small>${changes.map(g=>row(lab(g.type),g.from,g.to,g.s,g.c,1)).join('')}`:''}<div dir="ltr" style="display:flex;justify-content:space-between;font-size:.8em">${ticks}</div><small>${T('Bar colour = colour code from visibility and cloud. Red line = now. Check against the raw report.','لون الشريط = رمز الألوان حسب الرؤية والسحب. الخط الأحمر = الآن. راجع التقرير الأصلي.',a)}</small></div>`}
 const viz=(metar,taf,ar,now)=>{try{return (metar?metarViz(metar,ar):'')+(taf?tafViz(taf,ar,now):'')}catch(e){return ''}};
 if(typeof window!='undefined')window.wxViz=viz;else module.exports={read,parseTaf,timeline,colour,viz};

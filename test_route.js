@@ -21,5 +21,7 @@ const assert=require('assert'),DB=JSON.parse(fs.readFileSync('fldata.json'));
  for(const md of ['mine','both']){const r=await buildRoute(md,A,B,[w],o);assert(r.stops.filter(s=>s.via==='L550').length>1,'airway')}
  const lx=parsePoint('LXR',DB,{},C),z=await buildRoute('both',[DB.ap.HECA[3],DB.ap.HECA[4]],[DB.ap.HESN[3],DB.ap.HESN[4]],[lx],o),ids=z.stops.map(s=>s.id);
  assert(!ids.includes('ORBIB')&&!ids.includes('DANOG'),'zigzag '+ids);
+ // the suggestion follows the published airway through Luxor
+ assert.deepStrictEqual(z.stops.filter(s=>s.via==='A727').map(s=>s.id),['SOLAM','RASMI','KUVRI','SEMRU','NABED','LXR','BOVAR']);
  console.log('ok',{auto:a.stops.map(s=>s.id+' '+s.via),both:x.stops.map(s=>s.id+' '+s.via)})
 })().catch(e=>{console.error(e);process.exit(1)})`);

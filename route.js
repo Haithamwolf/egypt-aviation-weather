@@ -24,7 +24,7 @@ function parsePoint(text,DB,kml,near,type='any'){const raw=text.trim(),is=t=>typ
  if(type==='any'&&kml&&kml[raw])return {id:raw,p:kml[raw],kind:'saved'};
  const k=raw.split(/[\s,·]+/)[0].toUpperCase(),a=DB.ap[k];
  if(is('airport')&&a&&!/^PIN/.test(k))return {id:k,p:[a[3],a[4]],kind:'airport'};
- if(is('fix')){const f=awpList().find(x=>x.id===k);if(f)return {id:k,p:f.p,kind:'fix'}}
+ if(is('fix')){const f=k.length===5&&awpList().find(x=>x.id===k);if(f)return {id:k,p:f.p,kind:'fix'}}
  if(is('airway')&&airways().includes(k))return {id:k,awy:k,kind:'airway'};
  if(is('vor')){const v=DB.vor.filter(x=>x[0]===k).map(x=>({id:k,p:[x[1],x[2]],kind:'VOR'})).sort((x,y)=>gc(near,x.p).nm-gc(near,y.p).nm)[0];if(v)return v}
  return null}
@@ -50,6 +50,8 @@ async function buildRoute(mode,A,B,mine,o){
   failed+=leg.failed||0;path.push(...(k?leg.pts.slice(1):leg.pts));
   const near=(p,q)=>gc(p,q).nm<1;
   stops.push(...leg.stops.filter(s=>!near(s.p,at[k])&&!near(s.p,at[k+1])));
-  if(k<at.length-2)stops.push({...own[k],via:onAwy?own[k].via:'DCT',own:1})}
+  // your point keeps the airway the suggestion reaches it on
+  const end=leg.stops.find(s=>near(s.p,at[k+1]));
+  if(k<at.length-2)stops.push({...own[k],via:onAwy?own[k].via:end?end.via:'DCT',own:1})}
  let n=0;for(const s of stops)if(s.wp&&!s.own)s.id='WP'+(++n);
  return {path,stops,failed,far}}
