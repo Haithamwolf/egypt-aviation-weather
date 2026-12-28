@@ -51,12 +51,25 @@ function pfDetail(list,m,minv){return list.map(x=>{if(/TAF reports|headwind|area
  if(/visibility/.test(x))return x+(m.vis!=null&&m.vis<Math.max(5000,minv||0)?` — down to ${pfKm(m.vis)}`:' — value not given by the main model (flagged by TAF or another model)');
  if(/low cloud|cloud at your level/.test(x))return x+(m.base!=null?` — ceiling about ${m.base.toLocaleString('en-GB')} ft (estimate)`:' — ceiling height not given by the model');
  const k=Math.max(m.wind||0,m.gust||0);return k&&/gusts|landing limit/.test(x)&&!/turbulence/.test(x)?x+` — up to ${Math.round(k)} kt`:x})}
+// the pilot's runways "05/23, 16/34" as [end, end, true heading]; null when any of it is not understood
+function pfRwy(text,known=[],vary=0){const out=[];for(const t of String(text||'').toUpperCase().split(/[\s,;]+/).filter(Boolean)){
+  const m=t.match(/^(\d\d)([LRC]?)\/(\d\d)([LRC]?)$/),a=m&&+m[1],b=m&&+m[3];
+  if(!m||a<1||b<1||a>36||b>36||Math.abs(a-b)!==18)return null;
+  const [x,y]=t.split('/'),k=known.find(r=>r[0]===x&&r[1]===y),r=known.find(r=>r[0]===y&&r[1]===x);
+  out.push([x,y,k?k[2]:r?(r[2]+180)%360:(a*10+vary)%360])}
+ return out}
+// hours that share a runway in use become one row; a row is {hour,n,head,x,gx,side}
+function pfRwyRuns(list){const out=[];for(const r of list){const l=out[out.length-1];if(l&&l.n===r.n){l.to=r.hour;l.rows.push(r)}else out.push({n:r.n,from:r.hour,to:r.hour,rows:[r]})}
+ const h=x=>String(x).padStart(2,'0')+':00',span=v=>{const a=Math.min(...v),b=Math.max(...v);return a===b?`${a}`:`${a} to ${b}`};
+ return out.map(o=>{const when=o.from===o.to?`${h(o.from)} LT`:`${h(o.from)} to ${h(o.to)} LT`;if(o.n==null)return [when,'any (light or variable wind)','—','—'];
+  const side=[...new Set(o.rows.filter(r=>r.x).map(r=>r.side==='L'?'left':'right'))],gx=o.rows.map(r=>r.gx).filter(x=>x!=null);
+  return [when,`RWY ${o.n}`,`${span(o.rows.map(r=>r.head))} kt`,`${span(o.rows.map(r=>r.x))} kt${side.length===1?` from ${side[0]}`:''}${gx.length?` (gust ${Math.max(...gx)})`:''}`]})}
 // the warnings that make a day or place red; they are listed first and filled red
 const pfRed=x=>/^thunderstorm|very low visibility|below your minimum|above your landing limit|within 500 ft|stronger than your speed|TAF reports .*(TS|CB)/.test(x);
 const pfByRed=list=>[...list].sort((a,b)=>pfRed(b)-pfRed(a));
 // rough air near the ground: strong gusts, or gusts well above the steady wind
 const pfGusty=(wind,gust)=>gust!=null&&(gust>=30||(wind!=null&&gust-wind>=15));
-if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,pfRuns,PFVU,pfWorst,pfMap,pfKm,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed};
+if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,pfRuns,PFVU,pfWorst,pfMap,pfKm,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed,pfRwy,pfRwyRuns};
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
@@ -75,7 +88,7 @@ box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 .pfv{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:4px}.pfv i{display:block;font-style:normal;font-size:11px;opacity:.7}.pfh{margin-top:6px;font-size:13px}
 .pfw{background:#ff6b6b;color:#06111f;border-radius:4px;padding:0 4px}#prof .pfi span.pfx,.pfh .pfx{background:#ff6b6b;border-color:#ff6b6b;color:#06111f;font-weight:700}.pfh .pfx{border-radius:6px;padding:2px 6px;margin:2px 0}.pfi{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pfi span{border:1px solid #6b84ad;border-radius:12px;padding:3px 9px;font-size:13px}</style>
 <details id="pedit"><summary></summary><label>Name / الاسم<input id="pn" autocomplete="off"></label><label>Aircraft / الطائرة<select id="pac">${AC.map(a=>`<option>${a.n}</option>`).join('')}</select></label>
-<label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport name, your own / اسم المطار<input id="phn" maxlength="40" placeholder="Home airport"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly / أقل رؤية للطيران<input type="number" id="pv" min="0" step="any"><select id="pvu" aria-label="Visibility unit / وحدة الرؤية"><option value="m">metres / متر</option><option value="km">km / كيلومتر</option><option value="ft">feet / قدم</option></select></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg" style="clear:both"></p></details>
+<label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport name, your own / اسم المطار<input id="phn" maxlength="40" placeholder="Home airport"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Home runways, one or more / ممرات المطار الأساسي<input id="prw" autocomplete="off" placeholder="05/23, 16/34"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly / أقل رؤية للطيران<input type="number" id="pv" min="0" step="any"><select id="pvu" aria-label="Visibility unit / وحدة الرؤية"><option value="m">metres / متر</option><option value="km">km / كيلومتر</option><option value="ft">feet / قدم</option></select></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg" style="clear:both"></p></details>
 <div id="pmine" style="clear:both"></div>
 <details id="pnew"><summary>➕ Add routine flight / إضافة رحلة</summary>
 <label>Flight name / اسم الرحلة<input id="rn" autocomplete="off"></label>
@@ -90,14 +103,15 @@ let home=P.home||null,pts=[],editing=null;
 const pedit=()=>{$('pedit').firstElementChild.textContent=P.home?'✏️ Edit my details (saved) / تعديل بياناتي':'✏️ My details / بياناتي'};pedit();$('pedit').open=!P.home;
 const typical=()=>toLb(BURN[$('pac').value]);
 $('pn').value=P.name||'';if(P.ac)$('pac').value=P.ac;$('pbn').value=P.burn||typical();$('pac').onchange=()=>$('pbn').value=typical();$('ph').value=home?home.id:'';$('pw').value=P.maxw||'';$('pvu').value=P.vu||'m';$('pv').value=P.minv?+(P.minv/PFVU[$('pvu').value]).toFixed(1):'';
-$('phn').value=P.homeName||'';
+$('phn').value=P.homeName||'';$('prw').value=P.rwy||'';
 const homeName=()=>P.homeName||(/^[A-Z]{4}$/.test(P.home.id)?P.home.id:'Home airport');
 const onMap=got=>pickPin({get value(){return ''},set value(v){const a=DB.ap[v];got({p:[a[3],a[4]]})}},'PIN4',$('from'));
 const label=p=>`${Math.abs(p[0]).toFixed(3)}${p[0]<0?'S':'N'} ${Math.abs(p[1]).toFixed(3)}${p[1]<0?'W':'E'}`;
 $('phm').onclick=()=>onMap(({p})=>{home={id:label(p),p};$('ph').value=home.id});
 $('psave').onclick=async()=>{await ready;const v=$('ph').value.trim();
  if(!home||v!==home.id){const c=code(v),a=DB.ap[c];if(!a||isPin(c))return $('pmsg').textContent='Choose a 4-letter airport from the list, or use the map.';home={id:c,p:[a[3],a[4]]}}
- Object.assign(P,{name:$('pn').value.trim(),homeName:$('phn').value.trim(),ac:$('pac').value,home,burn:+$('pbn').value||typical(),maxw:+$('pw').value||0,minv:Math.round((+$('pv').value||0)*PFVU[$('pvu').value]),vu:$('pvu').value});
+ const rwy=$('prw').value.trim();if(pfRwy(rwy)===null)return $('pmsg').textContent='Runway not understood. Write it like 05/23, 16/34.';
+ Object.assign(P,{rwy,name:$('pn').value.trim(),homeName:$('phn').value.trim(),ac:$('pac').value,home,burn:+$('pbn').value||typical(),maxw:+$('pw').value||0,minv:Math.round((+$('pv').value||0)*PFVU[$('pvu').value]),vu:$('pvu').value});
  const ok=keep();$('pmsg').textContent=ok?'Profile saved / تم الحفظ':'This browser does not allow saving.';pedit();if(ok)$('pedit').open=false;draw();run()};
 // each point gets a box for the pilot's own name; the id stays for the maths
 // coordinates are never shown as a place name
@@ -162,10 +176,13 @@ const tz=()=>P.tz||'Africa/Cairo',lday=ms=>pfLocal(ms,tz()).slice(0,10),lhour=ms
 async function homeZone(){const at=P.home.p.map(x=>x.toFixed(2)).join();if(P.tzAt===at)return;try{const j=await (await tf(`${OM}latitude=${P.home.p[0]}&longitude=${P.home.p[1]}&timezone=auto&forecast_days=1&hourly=visibility`)).json(),z=[].concat(j)[0].timezone;if(z){pfLocal(0,z);P.tz=z;P.tzAt=at;keep()}}catch(_){}}
 const hour=(h,ms)=>Math.round((ms-Date.parse(h.time[0]+'Z'))/36e5);
 const overWind=m=>!!P.maxw&&Math.max(m.wind||0,m.gust||0)>P.maxw,reading=m=>[pfKm(m.vis),overWind(m)?`<b class="pfw">${pfWindTxt(m.dir,m.wind,m.gust)}</b>`:pfWindTxt(m.dir,m.wind,m.gust),m.base==null?'no low cloud':`about ${m.base.toLocaleString('en-GB')} ft`,m.rain?`${m.rain.toFixed(1)} mm`:'—'];
-async function homeOutlook(){const W=await fetchAt([P.home.p]),T=await tafs([P.home.id]),h=W.main[0],today=lday(Date.now()),at=h.time.map(t=>Date.parse(t+'Z'));
- return pfDates(today,lday(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[],hrs=[],ms=[];let red=false;
-  for(let i=0;i<h.time.length;i++){if(lday(at[i])!==date||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id,T[P.home.id],homeName());red||=r.red;hrs.push([lhour(at[i]),...reading(r.m)]);ms.push({where:'',list:[],...r.m});hits.push([lhour(at[i]),r.list]);if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
-  return {date,red,list:hits.length?pfDetail(pfMerge(hits),pfWorst(ms)[0],P.minv):['no forecast'],more:hrs.length?table(pfRuns(hrs),['Local time','Visibility','Wind, gust','Cloud base','Rain']):'',info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
+// the pilot's own runways first, else the airport's from OurAirports; magnetic numbers are turned to true in Egypt (about 5° east)
+const homeRwy=()=>{const [lat,lon]=P.home.p,u=pfRwy(P.rwy,RW[P.home.id],lat>21.5&&lat<32&&lon>24.5&&lon<37?5:0);RW['~home']=u&&u.length?u:RW[P.home.id]||[];return '~home'};
+const inUse=(id,m)=>m.dir==null||!(m.wind>=3)?{n:null}:rwyEnds(id,m.dir,m.wind,m.gust).sort((a,b)=>b.head-a.head||a.x-b.x)[0];
+async function homeOutlook(){const rid=homeRwy(),W=await fetchAt([P.home.p]),T=await tafs([P.home.id]),h=W.main[0],today=lday(Date.now()),at=h.time.map(t=>Date.parse(t+'Z'));
+ return pfDates(today,lday(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[],hrs=[],ms=[],use=[];let red=false;
+  for(let i=0;i<h.time.length;i++){if(lday(at[i])!==date||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id,T[P.home.id],homeName());red||=r.red;hrs.push([lhour(at[i]),...reading(r.m)]);ms.push({where:'',list:[],...r.m});hits.push([lhour(at[i]),r.list]);if(RW[rid].length)use.push({hour:lhour(at[i]),...inUse(rid,r.m)});if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
+  return {date,red,list:hits.length?pfDetail(pfMerge(hits),pfWorst(ms)[0],P.minv):['no forecast'],more:(use.length?`<h3>🛬 Runway in use / الممر المستخدم</h3>${table(pfRwyRuns(use),['Local time','Runway','Headwind','Crosswind'])}<p><small>Suggested from forecast wind: the runway end most into wind. ATC and NOTAMs decide the real runway in use.</small></p><h3>Weather / الطقس</h3>`:'<p><small>Add your home runways in My details to see the runway in use.</small></p>')+(hrs.length?table(pfRuns(hrs),['Local time','Visibility','Wind, gust','Cloud base','Rain']):''),info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
 const pad2=x=>String(x).padStart(2,'0');
 async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0],burn=P.burn||toLb(BURN[ac.n]),stops=[P.home.p,...f.pts.map(x=>x.p),P.home.p];
  const n=stops.length,nm=stops.slice(1).reduce((s,p,i)=>s+gc(stops[i],p).nm,0),fine=along(stops,100);
@@ -185,7 +202,7 @@ async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0
    const names=W.multi?BLEND_MODELS.split(','):[],wind=pfWind(names.length?names.map(m=>[W.multi[k][`wind_speed_${hPa}hPa_${m}`]?.[i],W.multi[k][`wind_direction_${hPa}hPa_${m}`]?.[i]]):[[h[`wind_speed_${hPa}hPa`][i],h[`wind_direction_${hPa}hPa`][i]]]);
    if(wind){winds.push(wind);spread=Math.max(spread,wind.spread);models=Math.max(models,wind.n)}
    const rec=recs[recs.length-1],leg=Math.min(k,S.length-2);if(wind&&gc(S[leg].p,S[leg+1].p).nm>0.1)rec.xw=pfCross(wind.spd,wind.dir,course(S[leg].p,S[leg+1].p));
-   if(S[k].ap&&rec.dir!=null){const e=rwyEnds(S[k].ap,rec.dir,rec.wind,rec.gust).sort((a,b)=>b.head-a.head)[0];if(e)rec.rx={kt:e.x,side:e.side==='L'?'left':'right',rw:e.n}}
+   if(S[k].ap&&rec.dir!=null){const e=rwyEnds(S[k].ap===P.home.id?homeRwy():S[k].ap,rec.dir,rec.wind,rec.gust).sort((a,b)=>b.head-a.head)[0];if(e)rec.rx={kt:e.x,side:e.side==='L'?'left':'right',rw:e.n}}
    if(k<S.length-1){const d=S[k+1].x-S[k].x;let gs=ac.tas;if(wind&&d>0.1){const s=solve(ac.tas,course(S[k].p,S[k+1].p),wind.dir,wind.spd);gs=s.gs;worstHead=Math.max(worstHead,s.head)}
     if(gs<=0){red=true;hits.push([lhour(t),['wind stronger than your speed']]);gs=ac.tas/4}t+=d/gs*36e5}}
   return {dep,min:(t-dep)/6e4,red,hits,winds,recs,spread,models,worstHead,missing}};
