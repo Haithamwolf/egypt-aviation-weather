@@ -19,7 +19,11 @@ function pfLimits(vis,wind,gust,ap,minv,maxw){const out=[];if(minv&&vis!=null&&v
 function pfTafWind(groups){const v=(groups||[]).flatMap(([,x])=>[...x.matchAll(/(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT/g)].map(m=>+(m[2]||m[1])));return v.length?Math.max(...v):null}
 // metres per visibility unit
 const PFVU={m:1,km:1000,ft:.3048};
-if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU};
+// [6,7,8,14] -> "06Z to 08Z, 14Z"
+function pfRanges(hours){const z=x=>String(x).padStart(2,'0')+'Z',out=[];
+ for(const h of [...hours].sort((a,b)=>a-b)){const l=out[out.length-1];if(l&&h===l[1]+1)l[1]=h;else out.push([h,h])}
+ return out.map(([a,b])=>a===b?z(a):`${z(a)} to ${z(b)}`).join(', ')}
+if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,PFVU};
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
@@ -34,7 +38,7 @@ box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 <p>Route: home → your points → home</p><p id="rpts" dir="ltr"></p>
 <label>Next point: airport, fix, VOR or coordinates<input id="rp" autocomplete="off" autocapitalize="characters"></label><button type="button" id="radd">Add point</button> <button type="button" id="rmap">📍 Map</button> <button type="button" id="rclr">Clear</button>
 <label style="clear:both">Level / الارتفاع<input type="number" id="rl" min="0"></label><label>Level in<select id="ru"><option value="F">Flight level (FL)</option><option value="M">Feet MSL</option><option value="A">Feet AGL</option></select></label>
-<label>Takeoff time / وقت الإقلاع<input type="time" id="rt" value="06:00"></label><label>Time zone<select id="rz"><option value="Z">UTC (Zulu)</option><option value="C">Cairo local (LT)</option></select></label>
+
 <button type="button" id="rsave">Save flight / حفظ الرحلة</button><p id="rmsg" style="clear:both"></p></details>
 <button type="button" id="pbell">🔔 Alert me on flags</button><div id="pout" style="clear:both"></div>`;
 $('form').before(box);
@@ -60,17 +64,18 @@ $('rmap').onclick=()=>onMap(add);$('rclr').onclick=()=>{pts=[];drawPts()};drawPt
 $('rsave').onclick=()=>{const lv=+$('rl').value,u=$('ru').value,ok=u==='F'?lv>=10&&lv<=510:lv>=100&&lv<=51000;
  if(!P.home)return $('rmsg').textContent='Save your profile first (home airport and aircraft).';
  if(!pts.length)return $('rmsg').textContent='Add at least one point.';
- if(!ok||!$('rt').value)return $('rmsg').textContent='Enter the takeoff time and a level (FL 10 to 510, or feet).';
- P.flights.push({name:$('rn').value.trim()||`Flight ${P.flights.length+1}`,pts,lv,u,t:$('rt').value,z:$('rz').value});
- $('rmsg').textContent=keep()?'Saved. Add another, or open it above.':'This browser does not allow saving.';pts=[];$('rn').value='';drawPts();draw();run()};
+ if(!ok)return $('rmsg').textContent='Enter a level (FL 10 to 510, or feet).';
+ P.flights.push({name:$('rn').value.trim()||`Flight ${P.flights.length+1}`,pts,lv,u});
+ const saved=keep();pts=[];$('rn').value='';drawPts();draw();$('pmine').lastElementChild.open=true;
+ $('rmsg').textContent=saved?`Saved: ${P.flights[P.flights.length-1].name}. Choose the dates and takeoff time on it above, then Report.`:'This browser does not allow saving.';run()};
 const lvTxt=f=>f.u==='F'?'FL'+pad(f.lv):`${(+f.lv).toLocaleString('en-GB')} ft ${f.u==='M'?'MSL':'AGL'}`;
 function draw(){const today=iso(Date.now());$('pmine').replaceChildren(...P.flights.map((f,k)=>{const d=document.createElement('details');
- d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)} · ${f.t}${f.z==='Z'?'Z':' Cairo LT'}</summary><p dir="ltr">${esc([P.home.id,...f.pts.map(x=>x.nm?`${x.nm} (${x.id})`:x.id),P.home.id].join(' → '))}</p>
-<label>From date / من<input type="date" value="${today}"></label><label>To date / إلى<input type="date" value="${iso(Date.now()+6*864e5)}"></label><button type="button">Full brief / التقرير</button> <button type="button">Delete</button><div style="clear:both"></div>`;
- const [a,b]=d.querySelectorAll('input'),[go,del]=d.querySelectorAll('button'),out=d.lastElementChild;
+ d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)}</summary><p dir="ltr">${esc([P.home.id,...f.pts.map(x=>x.nm?`${x.nm} (${x.id})`:x.id),P.home.id].join(' → '))}</p>
+<label>From date / من<input type="date" value="${today}"></label><label>To date / إلى<input type="date" value="${iso(Date.now()+6*864e5)}"></label><label>Takeoff time, empty = all day / وقت الإقلاع<input type="time" value="${f.t||''}"></label><label>Time zone<select><option value="Z">UTC (Zulu)</option><option value="C">Cairo local (LT)</option></select></label><button type="button">Report / التقرير</button> <button type="button">Delete</button><div style="clear:both"></div>`;
+ const [a,b,tm]=d.querySelectorAll('input'),zn=d.querySelector('select');zn.value=f.z||'Z';const [go,del]=d.querySelectorAll('button'),out=d.lastElementChild;
  go.onclick=async()=>{if(!a.value||!b.value||a.value>b.value)return out.textContent='Choose a from date and a to date.';out.textContent='Comparing the models…';
   try{const days=pfDates(a.value,b.value,iso(Date.now()));if(!days.length)return out.textContent=`No forecast for those dates yet: the models reach ${PF_DAYS} days ahead.`;
-   out.innerHTML=brief(await routine(f,days),a.value,b.value)}catch(_){out.textContent='Weather could not be loaded: try again.'}};
+   out.innerHTML=brief(await routine({...f,t:tm.value,z:zn.value},days),a.value,b.value)}catch(_){out.textContent='Weather could not be loaded: try again.'}};
  del.onclick=()=>{if(confirm(`Delete ${f.name}?`)){P.flights.splice(k,1);keep();draw();run()}};return d}))}
 const chipOf=r=>`<b class="s ${r.red?'r':r.list.length?'y':'g'}">${r.red?'RED':r.list.length?'CHECK':'OK'}</b>`;
 const rowsOf=rows=>table(rows.map(r=>[day(new Date(r.date)),chipOf(r),(r.list.join(', ')||'nothing flagged')+(r.info?`<br><small>${r.info}</small>`:'')]),['Date','','Forecast']);
@@ -98,6 +103,7 @@ async function homeOutlook(){const W=await fetchAt([P.home.p]),T=await tafs([P.h
  return pfDates(today,iso(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[];let red=false;
   for(let i=0;i<h.time.length;i++){if(!h.time[i].startsWith(date)||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id,T[P.home.id]);red||=r.red;hits.push([+h.time[i].slice(11,13),r.list]);if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
   return {date,red,list:hits.length?pfMerge(hits):['no forecast'],info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
+const pad2=x=>String(x).padStart(2,'0');
 async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0],burn=P.burn||toLb(BURN[ac.n]),stops=[P.home.p,...f.pts.map(x=>x.p),P.home.p];
  const n=stops.length,nm=stops.slice(1).reduce((s,p,i)=>s+gc(stops[i],p).nm,0),fine=along(stops,100);
  // sample every 25 nm or so (at most 20), plus airports with a TAF within 30 nm of the track
@@ -107,18 +113,25 @@ async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0
  const ground=(await (await tf(`https://api.open-meteo.com/v1/elevation?latitude=${fine.map(s=>s.p[0].toFixed(4))}&longitude=${fine.map(s=>s.p[1].toFixed(4))}`)).json().catch(()=>({}))).elevation?.map(m=>m*3.2808);
  const top=ground?Math.round(Math.max(...ground)/100)*100:null,feet=f.u==='F'?f.lv*100:f.u==='M'?+f.lv:+f.lv+(ground?ground.reduce((a,b)=>a+b,0)/ground.length:0),
   [hPa]=nearestPL(feet/100),vfr=ac.heli||$('rules').value==='V'&&feet<15000,W=await fetchAt(S.map(s=>s.p),hPa),T=await tafs(S.map(s=>s.ap));
- const rows=days.map(date=>{const dep=f.z==='Z'?new Date(`${date}T${f.t}:00Z`):cairoToDate(`${date}T${f.t}`);let t=+dep,red=false,spread=0,models=0,worstHead=0,missing=false;const hits=[],winds=[];
+ const fly=dep=>{let t=+dep,red=false,spread=0,models=0,worstHead=0,missing=false;const hits=[],winds=[];
   for(let k=0;k<S.length;k++){const i=hour(W.main[k],t),h=W.main[k];if(h.weather_code[i]==null){missing=true;break}
    const r=look(W,k,i,hPa,vfr,S[k].ap,T[S[k].ap]);red||=r.red;hits.push([new Date(t).getUTCHours(),r.list]);
    const names=W.multi?BLEND_MODELS.split(','):[],wind=pfWind(names.length?names.map(m=>[W.multi[k][`wind_speed_${hPa}hPa_${m}`]?.[i],W.multi[k][`wind_direction_${hPa}hPa_${m}`]?.[i]]):[[h[`wind_speed_${hPa}hPa`][i],h[`wind_direction_${hPa}hPa`][i]]]);
    if(wind){winds.push(wind);spread=Math.max(spread,wind.spread);models=Math.max(models,wind.n)}
    if(k<S.length-1){const d=S[k+1].x-S[k].x;let gs=ac.tas;if(wind&&d>0.1){const s=solve(ac.tas,course(S[k].p,S[k+1].p),wind.dir,wind.spd);gs=s.gs;worstHead=Math.max(worstHead,s.head)}
     if(gs<=0){red=true;hits.push([new Date(t).getUTCHours(),['wind stronger than your speed']]);gs=ac.tas/4}t+=d/gs*36e5}}
-  const list=missing?['no forecast for part of this flight yet']:pfMerge(hits);
-  if(top!=null&&f.u!=='A'&&feet<top+500){red=true;list.unshift(`your level is within 500 ft of, or below, ground at ${top.toLocaleString('en-GB')} ft`)}
-  if(!missing&&worstHead>=30)list.push(`headwind up to ${Math.round(worstHead)} kt`);
-  const w=pfWind(winds.map(x=>[x.spd,x.dir]));
-  return {date,red,list,info:missing?'':`takeoff ${zulu(dep)} / ${cairo(dep).slice(11)} Cairo LT · ${hm((t-dep)/6e4)} enroute · trip fuel ${Math.round((t-dep)/36e5*burn).toLocaleString('en-GB')} lb · wind at your level about ${w?`${pad(w.dir)}° ${Math.round(w.spd)} kt`:'not available'}${models>1?` · ${models} models, up to ${Math.round(spread)} kt apart`:' · one model only'}`}});
+  return {dep,min:(t-dep)/6e4,red,hits,winds,spread,models,worstHead,missing}};
+ const low=top!=null&&f.u!=='A'&&feet<top+500,range=(v,fmt)=>{const a=fmt(Math.min(...v)),b=fmt(Math.max(...v));return a===b?a:`${a} to ${b}`};
+ // with no takeoff time, try every hour of the day that is still ahead
+ const rows=days.map(date=>{const deps=f.t?[f.z==='Z'?new Date(`${date}T${f.t}:00Z`):cairoToDate(`${date}T${f.t}`)]:[...Array(24)].map((_,h)=>new Date(`${date}T${pad2(h)}:00Z`)).filter(d=>+d>Date.now()-36e5);
+  const all=deps.map(fly),ok=all.filter(x=>!x.missing);
+  if(!ok.length)return {date,red:low,list:[deps.length?'no forecast for part of this flight yet':'no takeoff hour left today'],info:''};
+  const list=pfMerge(ok.flatMap(x=>x.hits)),head=Math.max(...ok.map(x=>x.worstHead)),winds=ok.flatMap(x=>x.winds),w=pfWind(winds.map(x=>[x.spd,x.dir])),models=Math.max(...ok.map(x=>x.models)),spread=Math.max(...ok.map(x=>x.spread));
+  if(low)list.unshift(`your level is within 500 ft of, or below, ground at ${top.toLocaleString('en-GB')} ft`);
+  if(head>=30)list.push(`headwind up to ${Math.round(head)} kt`);
+  const clear=ok.filter(x=>!low&&x.worstHead<30&&!x.hits.some(h=>h[1].length)).map(x=>x.dep.getUTCHours());
+  const when=f.t?`takeoff ${zulu(ok[0].dep)} / ${cairo(ok[0].dep).slice(11)} Cairo LT`:`takeoff hours with no flags: ${clear.length?pfRanges(clear):'none'}`;
+  return {date,red:low||(f.t?ok[0].red:ok.every(x=>x.red)),list,info:`${when} · ${range(ok.map(x=>x.min),hm)} enroute · trip fuel ${range(ok.map(x=>x.min),m=>Math.round(m/60*burn).toLocaleString('en-GB'))} lb · wind at your level about ${w?`${pad(w.dir)}° ${Math.round(w.spd)} kt`:'not available'}${models>1?` · ${models} models, up to ${Math.round(spread)} kt apart`:' · one model only'}`}});
  return {rows,head:`<p><b>${esc(f.name)}</b>: ${Math.round(nm)} nm at ${lvTxt(f)}, ${esc(ac.n)} at ${ac.tas} kt, ${burn} lb/hr (trip fuel excludes start, taxi and reserves). ${S.filter(s=>s.id).length?`TAF airports on the route: ${S.filter(s=>s.id).map(s=>s.id).join(' ')}. `:''}${top!=null?`Highest ground sampled ${top.toLocaleString('en-GB')} ft (spot heights, obstacles not checked).`:'Terrain could not be checked.'}</p><p>${P.minv||P.maxw?`Your limits: ${[P.minv&&`visibility ${P.minv} m`,P.maxw&&`landing wind ${P.maxw} kt`].filter(Boolean).join(', ')}.`:'No personal limits set in your profile.'}</p><p><small>Visibility and airport wind: TAF near airports when it covers the hour, else the models. Storm, rain, gusts and wind: ECMWF, GFS, ICON, GEM and Météo-France compared. Turbulence is not included. Further days are less reliable. Advisory only.</small></p>`}}
 // flags for the next 10 days: home base and every saved flight
 let turn=0;
