@@ -21,7 +21,7 @@ const pts=[];for(let y=0;y<NY;y++)for(let x=0;x<NX;x++)pts.push([LAT0+y*STEP,LON
 const box=document.createElement('details');box.className='box';box.id='isobox';
 box.innerHTML=`<summary><b>Isobar chart / خريطة خطوط الضغط</b></summary>
 <p><select></select></p><div style="height:420px;border-radius:8px;direction:ltr"></div>
-<p><small>Sea-level pressure in hPa, lines every 2 hPa, from the weather model. H = high, L = low. Closer lines mean stronger wind. Not an official analysis chart.<br>ضغط سطح البحر بالهكتوباسكال، خط كل ٢، من النموذج العددي. H مرتفع، L منخفض. تقارب الخطوط يعني رياحاً أقوى. ليست خريطة تحليل رسمية.</small></p><p class="msg"></p>`;
+<p><small>Sea-level pressure in hPa, lines every 2 hPa, from the weather model. H = high, L = low. Closer lines mean stronger wind. Not an official analysis chart. On a phone, move and zoom with two fingers.<br>ضغط سطح البحر بالهكتوباسكال، خط كل ٢، من النموذج العددي. H مرتفع، L منخفض. تقارب الخطوط يعني رياحاً أقوى. ليست خريطة تحليل رسمية. على الهاتف حرّك وكبّر بإصبعين.</small></p><p class="msg"></p>`;
 const sel=box.querySelector('select'),div=box.querySelector('div'),msg=box.querySelector('.msg');
 let map,layer,data,got=0;
 function draw(){if(!data||!map)return;const h=+sel.value,vals=data.map(d=>d.hourly.pressure_msl[h]);
@@ -43,7 +43,7 @@ async function load(){if(data&&Date.now()-got<3*36e5)return draw();msg.textConte
 // open like the other charts; data is asked for only when the chart scrolls into view (it is 156 points)
 let busy=false;
 async function show(){if(busy)return;if(typeof L=='undefined'){msg.textContent='Map library not loaded.';return}
- if(!map){map=L.map(div,{scrollWheelZoom:false}).setView([28,31],4);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Map © Esri · Pressure: Open-Meteo'}).addTo(map);layer=L.layerGroup().addTo(map)}
+ if(!map){map=L.map(div,{scrollWheelZoom:false,dragging:!L.Browser.mobile}).setView([28,31],4);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Map © Esri · Pressure: Open-Meteo'}).addTo(map);layer=L.layerGroup().addTo(map)}
  busy=true;map.invalidateSize();await load();busy=false}
 sel.onchange=draw;
 document.getElementById('charts').after(box);box.open=true;
