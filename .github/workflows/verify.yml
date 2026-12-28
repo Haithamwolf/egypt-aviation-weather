@@ -1,0 +1,16 @@
+name: forecast accuracy
+on:
+  schedule: [{cron: '23 21 * * *'}]
+  workflow_dispatch:
+  push: {paths: [verify.py, .github/workflows/verify.yml]}
+permissions: {contents: write}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 test_verify.py && python3 verify.py
+          git config user.name weather-bot
+          git config user.email weather-bot@users.noreply.github.com
+          git add accuracy.json && git commit -m "forecast accuracy" && git pull --rebase && git push || true
