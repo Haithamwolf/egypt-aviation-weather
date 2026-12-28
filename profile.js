@@ -45,15 +45,18 @@ function pfCross(spd,dir,crs){const v=Math.round(spd*Math.sin((dir-crs)*Math.PI/
 // real map (drawn when opened) plus one readable card per place, numbered the same
 function pfMap(stops,places,rings=[]){const t=x=>String(x).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
  return `<div class="pfmap" data-m="${encodeURIComponent(JSON.stringify({stops,places,rings}))}"></div><p class="pfkey"><span>👁 visibility ☁ low cloud 💨 wind kt ⟂ crosswind kt ⚠ hazards. Tap a number for its label.</span><span class="r">red: do not fly / limit broken</span><span class="y">yellow: check</span><span class="g">green: nothing flagged</span>${rings.length?'<span class="a">orange area: NOTAM danger or restricted</span>':''}</p>`+
- places.map((c,i)=>`<div class="pfp ${c.level}"><b>${i+1}. ${t(c.name)}</b>${c.when?` <small>${t(c.when)}</small>`:''}<div class="pfv">${[['Visibility',c.vis],['Low cloud',c.base],['Surface wind',c.wind],['Runway crosswind',c.rx],['Crosswind at your level',c.xw],['Rain',c.rain]].filter(v=>v[1]&&v[1]!=='—').map(([k,v])=>`<span${k==='Surface wind'&&c.over?' class="pfw"':''}><i>${k}${k==='Surface wind'&&c.over?' — ABOVE YOUR LIMIT':''}</i>${t(v)}</span>`).join('')}</div>${c.issues.length?`<div class="pfh">⚠ ${c.issues.map(t).join('<br>⚠ ')}</div>`:''}</div>`).join('')}
+ places.map((c,i)=>`<div class="pfp ${c.level}"><b>${i+1}. ${t(c.name)}</b>${c.when?` <small>${t(c.when)}</small>`:''}<div class="pfv">${[['Visibility',c.vis],['Low cloud',c.base],['Surface wind',c.wind],['Runway crosswind',c.rx],['Crosswind at your level',c.xw],['Rain',c.rain]].filter(v=>v[1]&&v[1]!=='—').map(([k,v])=>`<span${k==='Surface wind'&&c.over?' class="pfw"':''}><i>${k}${k==='Surface wind'&&c.over?' — ABOVE YOUR LIMIT':''}</i>${t(v)}</span>`).join('')}</div>${c.issues.length?`<div class="pfh">${pfByRed(c.issues).map(x=>pfRed(x)?`<div class="pfx">⛔ RED: ${t(x)}</div>`:`<div>⚠ ${t(x)}</div>`).join('')}</div>`:''}</div>`).join('')}
 // put the number on every visibility, cloud and wind warning; never invent one
 function pfDetail(list,m,minv){return list.map(x=>{if(/TAF reports|headwind|area/.test(x))return x;
  if(/visibility/.test(x))return x+(m.vis!=null&&m.vis<Math.max(5000,minv||0)?` — down to ${pfKm(m.vis)}`:' — value not given by the main model (flagged by TAF or another model)');
  if(/low cloud|cloud at your level/.test(x))return x+(m.base!=null?` — ceiling about ${m.base.toLocaleString('en-GB')} ft (estimate)`:' — ceiling height not given by the model');
  const k=Math.max(m.wind||0,m.gust||0);return k&&/gusts|landing limit/.test(x)&&!/turbulence/.test(x)?x+` — up to ${Math.round(k)} kt`:x})}
+// the warnings that make a day or place red; they are listed first and filled red
+const pfRed=x=>/^thunderstorm|very low visibility|below your minimum|above your landing limit|within 500 ft|stronger than your speed|TAF reports .*(TS|CB)/.test(x);
+const pfByRed=list=>[...list].sort((a,b)=>pfRed(b)-pfRed(a));
 // rough air near the ground: strong gusts, or gusts well above the steady wind
 const pfGusty=(wind,gust)=>gust!=null&&(gust>=30||(wind!=null&&gust-wind>=15));
-if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,pfRuns,PFVU,pfWorst,pfMap,pfKm,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt};
+if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,pfRuns,PFVU,pfWorst,pfMap,pfKm,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed};
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
@@ -70,7 +73,7 @@ box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 .pfkey{display:flex;flex-wrap:wrap;gap:10px;font-size:12px}.pfkey span+span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:4px}
 .pfp{border-inline-start:6px solid #4ade80;border-radius:6px;background:rgba(127,160,220,.12);padding:8px 10px;margin:8px 0}.pfp.r{border-color:#ff6b6b}.pfp.y{border-color:#ffd34d}
 .pfv{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:4px}.pfv i{display:block;font-style:normal;font-size:11px;opacity:.7}.pfh{margin-top:6px;font-size:13px}
-.pfw{background:#ff6b6b;color:#06111f;border-radius:4px;padding:0 4px}.pfi{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pfi span{border:1px solid #6b84ad;border-radius:12px;padding:3px 9px;font-size:13px}</style>
+.pfw{background:#ff6b6b;color:#06111f;border-radius:4px;padding:0 4px}#prof .pfi span.pfx,.pfh .pfx{background:#ff6b6b;border-color:#ff6b6b;color:#06111f;font-weight:700}.pfh .pfx{border-radius:6px;padding:2px 6px;margin:2px 0}.pfi{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pfi span{border:1px solid #6b84ad;border-radius:12px;padding:3px 9px;font-size:13px}</style>
 <details id="pedit"><summary></summary><label>Name / الاسم<input id="pn" autocomplete="off"></label><label>Aircraft / الطائرة<select id="pac">${AC.map(a=>`<option>${a.n}</option>`).join('')}</select></label>
 <label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport name, your own / اسم المطار<input id="phn" maxlength="40" placeholder="Home airport"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly / أقل رؤية للطيران<input type="number" id="pv" min="0" step="any"><select id="pvu" aria-label="Visibility unit / وحدة الرؤية"><option value="m">metres / متر</option><option value="km">km / كيلومتر</option><option value="ft">feet / قدم</option></select></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg" style="clear:both"></p></details>
 <div id="pmine" style="clear:both"></div>
@@ -126,7 +129,7 @@ function draw(){const today=lday(Date.now());$('pmine').replaceChildren(...P.fli
  edit.onclick=()=>{editing=k;pts=f.pts.map(x=>({...x}));$('rn').value=f.name;$('rl').value=f.lv;$('ru').value=f.u;drawPts();$('rsave').textContent='Save changes / حفظ التعديل';$('rmsg').textContent=`Editing ${f.name}. Clear removes all points; then add them again.`;$('pnew').open=true;$('pnew').scrollIntoView()};
  del.onclick=()=>{if(confirm(`Delete ${f.name}?`)){stopEdit();P.flights.splice(k,1);keep();draw();run()}};return d}))}
 const chipOf=r=>`<b class="s ${r.red?'r':r.list.length?'y':'g'}">${r.red?'RED':r.list.length?'CHECK':'OK'}</b>`;
-const chips=r=>`<div class="pfi">${r.list.length?r.list.map(x=>`<span>${esc(x)}</span>`).join(''):'<span>nothing flagged</span>'}</div>`;
+const chips=r=>`<div class="pfi">${r.list.length?pfByRed(r.list).map(x=>pfRed(x)?`<span class="pfx">⛔ RED: ${esc(x)}</span>`:`<span>${esc(x)}</span>`).join(''):'<span>nothing flagged</span>'}</div>`;
 const rowsOf=rows=>rows.map(r=>`<details class="pfday" style="clear:both"><summary>${day(new Date(r.date))}${chipOf(r)}${r.list.length?` · ${r.list.length} issue${r.list.length>1?'s':''}`:''}</summary>${chips(r)}${r.info?`<p><small>${esc(r.info)}</small></p>`:''}${r.more||''}</details>`).join('');
 // ten coloured days to tap; only the tapped day is shown under them
 const card=(title,rows)=>`<div class="pfc"><h4>${esc(title)}</h4><div class="pfstrip">${rows.map((r,i)=>`<button type="button" class="pfb ${r.red?'r':r.list.length?'y':'g'}" data-i="${i}" aria-expanded="false">${day(new Date(r.date)).slice(0,6)}<br><b>${r.red?'RED':r.list.length?'CHECK':'OK'}</b></button>`).join('')}</div>${rowsOf(rows)}</div>`;
@@ -145,14 +148,15 @@ function look(W,k,i,hPa,vfr,ap,taf,name,alt){const h=W.main[k],base=h.cloud_cove
  cc=hPa?h[`cloud_cover_${hPa}hPa`][i]:0,t=hPa?h[`temperature_${hPa}hPa`][i]:null;
  const w={ts:h.weather_code[i]>=95,vis:h.visibility[i],rain:h.precipitation[i]||0,base,agl:base,gust:h.wind_gusts_10m[i],ice:cc>=50&&t<=0&&t>=-20};
  const g=taf?tafAt(taf,new Date(h.time[i]+'Z')):null,tw=pfTafWind(g),best=pfTafBest(g),tok=(g||[]).flatMap(([,x])=>flagged(x)).filter(t=>!/KT$|^\d{4}$/.test(t));
- const r=blend(hazards(w),W.multi?modelsAt(W.multi[k],i):[],tok.length?[{id:`${ap} TAF`,tokens:[...new Set(tok)]}]:[],true);
+ const hz=hazards(w),r=blend(hz,W.multi?modelsAt(W.multi[k],i):[],tok.length?[{id:`${ap} TAF`,tokens:[...new Set(tok)]}]:[],true);
  if(vfr&&cc>=50)r.list.push('cloud at your level');
  // turbulence is estimated: wind change with height at your level, and gusts near the ground
  const turb=hPa?column(h,i,alt).turbAlt:null;if(turb)r.list.push(`${turb} turbulence possible at your level`);
  if(pfGusty(h.wind_speed_10m[i],w.gust))r.list.push('turbulence near the ground from gusts');
  // at an airport the TAF's wind replaces the model's for the hours it covers
  const own=pfLimits(w.vis,tw??h.wind_speed_10m[i],tw==null?w.gust:0,ap&&(name||ap),P.minv,P.maxw);
- return {list:[...own,...r.list.map(x=>x.replace(/ \(\d of \d models\)/,''))],red:own.length>0||r.colour==='#d32f2f',w,m:{vis:w.vis,dir:best?best.dir:h.wind_direction_10m?.[i]??null,wind:best?best.wind:h.wind_speed_10m[i],gust:best?best.gust:w.gust,base,rain:w.rain}}}
+ // a thunderstorm seen by only a few models warns but does not make the day red
+ return {list:[...own,...r.list.map(x=>{const n=x.match(/^thunderstorm \((\d) of (\d)/);return n&&2*n[1]<n[2]&&!hz.list.includes('thunderstorm')?'possible thunderstorm (few models)':x.replace(/ \(\d of \d models\)/,'')})],red:own.length>0||r.colour==='#d32f2f',w,m:{vis:w.vis,dir:best?best.dir:h.wind_direction_10m?.[i]??null,wind:best?best.wind:h.wind_speed_10m[i],gust:best?best.gust:w.gust,base,rain:w.rain}}}
 const tz=()=>P.tz||'Africa/Cairo',lday=ms=>pfLocal(ms,tz()).slice(0,10),lhour=ms=>+pfLocal(ms,tz()).slice(11,13),ltime=ms=>pfLocal(ms,tz()).slice(11);
 // the home base's own time zone, asked once per home point
 async function homeZone(){const at=P.home.p.map(x=>x.toFixed(2)).join();if(P.tzAt===at)return;try{const j=await (await tf(`${OM}latitude=${P.home.p[0]}&longitude=${P.home.p[1]}&timezone=auto&forecast_days=1&hourly=visibility`)).json(),z=[].concat(j)[0].timezone;if(z){pfLocal(0,z);P.tz=z;P.tzAt=at;keep()}}catch(_){}}

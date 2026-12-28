@@ -1,4 +1,4 @@
-const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty,pfRuns,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt}=require('./profile.js');
+const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty,pfRuns,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed}=require('./profile.js');
 assert.deepStrictEqual(pfRuns([[0,'a'],[1,'a'],[2,'b'],[4,'b']]),[['00:00 to 01:00 LT','a'],['02:00 LT','b'],['04:00 LT','b']]);
 assert.deepStrictEqual(pfDates('2026-12-20','2026-12-30','2026-12-28'),['2026-12-28','2026-12-29','2026-12-30']);
 assert.strictEqual(pfDates('2027-01-01','2027-03-01','2026-12-28').at(-1),'2027-01-12');
@@ -19,6 +19,7 @@ assert.deepStrictEqual(pfDetail(['very low visibility (06:00 LT)','low cloud','s
 assert.ok(pfDetail(['low visibility'],{vis:20000})[0].includes('not given'));assert.ok(pfDetail(['low cloud'],{base:null})[0].includes('not given'));
 assert.deepStrictEqual(pfTafBest([['prevailing','32012KT'],['TEMPO','35018G32KT']]),{dir:350,wind:18,gust:32});assert.strictEqual(pfTafBest([['prevailing','VRB03KT']]).dir,null);
 assert.strictEqual(pfWindTxt(70,25,36),'070° 25 kt, gust 36');
+assert.deepStrictEqual(pfByRed(['rain','HECA TAF reports TSRA (21:00 LT)','visibility below your minimum — down to 2.0 km','low cloud']).map(pfRed),[true,true,false,false]);
 assert.strictEqual(pfKm(5500),'5.5 km');
 assert.deepStrictEqual([pfGusty(10,26),pfGusty(25,31),pfGusty(15,20),pfGusty(5,null)],[true,true,false,false]);
 console.log('profile ok');
