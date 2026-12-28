@@ -1,0 +1,10 @@
+const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits}=require('./profile.js');
+assert.deepStrictEqual(pfDates('2026-12-20','2026-12-30','2026-12-28'),['2026-12-28','2026-12-29','2026-12-30']);
+assert.strictEqual(pfDates('2027-01-01','2027-03-01','2026-12-28').at(-1),'2027-01-12');
+assert.strictEqual(pfDates('2027-02-01','2027-02-02','2026-12-28').length,0);
+const w=pfWind([[20,350],[20,10],[null,null]]);assert(Math.round(w.dir)%360===0&&w.spd>19&&w.n===2&&w.spread===0);
+assert.deepStrictEqual(pfMerge([[3,['fog']],[6,['fog']],[4,['rain']]]),['fog (03Z to 06Z)','rain (04Z)']);
+assert.deepStrictEqual(pfLimits(3000,10,35,'HECA',5000,30),['visibility below your minimum','wind above your landing limit at HECA']);
+assert.deepStrictEqual(pfLimits(3000,40,40,0,0,30),[]);
+assert.deepStrictEqual(pfMerge([[6,['wind above your landing limit at HECA']],[7,['wind above your landing limit at HEBA']]]),['wind above your landing limit at HECA HEBA (06Z to 07Z)']);
+console.log('profile ok');

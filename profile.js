@@ -1,0 +1,124 @@
+// My profile: aircraft, home base and routine flights, with a day-by-day outlook. Kept on this device only.
+// ponytail: no account or password - a static site has no server to check one. Add a server only if profiles must move between devices.
+const PF_DAYS=16; // as far as the models go
+// the dates of from..to that have a forecast, counted from today (all YYYY-MM-DD, UTC)
+function pfDates(from,to,today){const out=[],end=Date.parse(today)+(PF_DAYS-1)*864e5;
+ for(let d=Math.max(Date.parse(from),Date.parse(today));d<=Math.min(Date.parse(to),end);d+=864e5)out.push(new Date(d).toISOString().slice(0,10));return out}
+// one wind from the models that answered: the vector average, and how far apart their speeds are
+function pfWind(list){const v=list.filter(w=>w[0]!=null&&w[1]!=null);if(!v.length)return null;
+ const u=v.reduce((a,[s,d])=>a+s*Math.sin(d*Math.PI/180),0)/v.length,n=v.reduce((a,[s,d])=>a+s*Math.cos(d*Math.PI/180),0)/v.length;
+ return {spd:Math.hypot(u,n),dir:(Math.atan2(u,n)*180/Math.PI+360)%360,spread:Math.max(...v.map(w=>w[0]))-Math.min(...v.map(w=>w[0])),n:v.length}}
+// hours that have each hazard, as "name 03Z-06Z"
+function pfMerge(hits){const by={},W='wind above your landing limit at ',aps=[...new Set(hits.flatMap(h=>h[1]).filter(n=>n.startsWith(W)).map(n=>n.slice(W.length)))].join(' ');
+ for(const [hour,names] of hits)for(const n of names)(by[n.startsWith(W)?W+aps:n]??=[]).push(hour);
+ return Object.entries(by).map(([n,h])=>{const a=Math.min(...h),b=Math.max(...h),p=x=>String(x).padStart(2,'0')+'Z';return `${n} (${a===b?p(a):p(a)+' to '+p(b)})`})}
+// the pilot's own limits: visibility anywhere on the way, wind (steady or gust) at airports
+function pfLimits(vis,wind,gust,ap,minv,maxw){const out=[];if(minv&&vis!=null&&vis<minv)out.push('visibility below your minimum');
+ const w=Math.max(wind??0,gust??0);if(ap&&maxw&&w>maxw)out.push(`wind above your landing limit at ${ap}`);return out}
+if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits};
+else{
+let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
+const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
+const box=document.createElement('details');box.id='prof';
+box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
+<p><small>Saved on this device only: no password, nothing uploaded. Forecast points are sent to the free weather service. / يُحفظ على جهازك فقط</small></p>
+<label>Name / الاسم<input id="pn" autocomplete="off"></label><label>Aircraft / الطائرة<select id="pac">${AC.map(a=>`<option>${a.n}</option>`).join('')}</select></label>
+<label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly, metres / أقل رؤية للطيران<input type="number" id="pv" min="100" max="10000" step="100" placeholder="e.g. 5000"></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg"></p>
+<div id="pmine" style="clear:both"></div>
+<details id="pnew"><summary>➕ Add routine flight / إضافة رحلة</summary>
+<label>Flight name / اسم الرحلة<input id="rn" autocomplete="off"></label>
+<p>Route: home → your points → home</p><p id="rpts" dir="ltr"></p>
+<label>Next point: airport, fix, VOR or coordinates<input id="rp" autocomplete="off" autocapitalize="characters"></label><button type="button" id="radd">Add point</button> <button type="button" id="rmap">📍 Map</button> <button type="button" id="rclr">Clear</button>
+<label style="clear:both">Level / الارتفاع<input type="number" id="rl" min="0"></label><label>Level in<select id="ru"><option value="F">Flight level (FL)</option><option value="M">Feet MSL</option><option value="A">Feet AGL</option></select></label>
+<label>Takeoff time / وقت الإقلاع<input type="time" id="rt" value="06:00"></label><label>Time zone<select id="rz"><option value="Z">UTC (Zulu)</option><option value="C">Cairo local (LT)</option></select></label>
+<button type="button" id="rsave">Save flight / حفظ الرحلة</button><p id="rmsg" style="clear:both"></p></details>
+<button type="button" id="pbell">🔔 Alert me on flags</button><div id="pout" style="clear:both"></div>`;
+$('form').before(box);
+let home=P.home||null,pts=[];
+const typical=()=>toLb(BURN[$('pac').value]);
+$('pn').value=P.name||'';if(P.ac)$('pac').value=P.ac;$('pbn').value=P.burn||typical();$('pac').onchange=()=>$('pbn').value=typical();$('ph').value=home?home.id:'';$('pw').value=P.maxw||'';$('pv').value=P.minv||'';
+const onMap=got=>pickPin({get value(){return ''},set value(v){const a=DB.ap[v];got({p:[a[3],a[4]]})}},'PIN4',$('from'));
+const label=p=>`${Math.abs(p[0]).toFixed(3)}${p[0]<0?'S':'N'} ${Math.abs(p[1]).toFixed(3)}${p[1]<0?'W':'E'}`;
+$('phm').onclick=()=>onMap(({p})=>{home={id:label(p),p};$('ph').value=home.id});
+$('psave').onclick=async()=>{await ready;const v=$('ph').value.trim();
+ if(!home||v!==home.id){const c=code(v),a=DB.ap[c];if(!a||isPin(c))return $('pmsg').textContent='Choose a 4-letter airport from the list, or use the map.';home={id:c,p:[a[3],a[4]]}}
+ Object.assign(P,{name:$('pn').value.trim(),ac:$('pac').value,home,burn:+$('pbn').value||typical(),maxw:+$('pw').value||0,minv:+$('pv').value||0});
+ $('pmsg').textContent=keep()?'Profile saved / تم الحفظ':'This browser does not allow saving.';draw();run()};
+const drawPts=()=>$('rpts').textContent=pts.map((x,i)=>`${i+1}. ${x.id}`).join(' → ')||'no points yet';
+const add=x=>{pts.push({id:x.id||label(x.p),p:x.p,ap:x.kind==='airport'});$('rp').value='';drawPts()};
+$('radd').onclick=async()=>{await ready;const t=$('rp').value.trim();if(!t)return;let kml={};try{kml=JSON.parse(localStorage.getItem('mywp'))||{}}catch(_){}
+ const x=parsePoint(t,DB,kml,pts.length?pts[pts.length-1].p:home?home.p:[30.1,31.4]);
+ if(!x||!x.p)return $('rmsg').textContent=`Point not found: ${t}. Use an airport, fix, VOR or coordinates.`;$('rmsg').textContent='';add(x)};
+$('rp').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('radd').click()}};
+$('rmap').onclick=()=>onMap(add);$('rclr').onclick=()=>{pts=[];drawPts()};drawPts();
+$('rsave').onclick=()=>{const lv=+$('rl').value,u=$('ru').value,ok=u==='F'?lv>=10&&lv<=510:lv>=100&&lv<=51000;
+ if(!P.home)return $('rmsg').textContent='Save your profile first (home airport and aircraft).';
+ if(!pts.length)return $('rmsg').textContent='Add at least one point.';
+ if(!ok||!$('rt').value)return $('rmsg').textContent='Enter the takeoff time and a level (FL 10 to 510, or feet).';
+ P.flights.push({name:$('rn').value.trim()||`Flight ${P.flights.length+1}`,pts,lv,u,t:$('rt').value,z:$('rz').value});
+ $('rmsg').textContent=keep()?'Saved. Add another, or open it above.':'This browser does not allow saving.';pts=[];$('rn').value='';drawPts();draw();run()};
+const lvTxt=f=>f.u==='F'?'FL'+pad(f.lv):`${(+f.lv).toLocaleString('en-GB')} ft ${f.u==='M'?'MSL':'AGL'}`;
+function draw(){const today=iso(Date.now());$('pmine').replaceChildren(...P.flights.map((f,k)=>{const d=document.createElement('details');
+ d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)} · ${f.t}${f.z==='Z'?'Z':' Cairo LT'}</summary><p dir="ltr">${esc([P.home.id,...f.pts.map(x=>x.id),P.home.id].join(' → '))}</p>
+<label>From date / من<input type="date" value="${today}"></label><label>To date / إلى<input type="date" value="${iso(Date.now()+6*864e5)}"></label><button type="button">Full brief / التقرير</button> <button type="button">Delete</button><div style="clear:both"></div>`;
+ const [a,b]=d.querySelectorAll('input'),[go,del]=d.querySelectorAll('button'),out=d.lastElementChild;
+ go.onclick=async()=>{if(!a.value||!b.value||a.value>b.value)return out.textContent='Choose a from date and a to date.';out.textContent='Comparing the models…';
+  try{const days=pfDates(a.value,b.value,iso(Date.now()));if(!days.length)return out.textContent=`No forecast for those dates yet: the models reach ${PF_DAYS} days ahead.`;
+   out.innerHTML=brief(await routine(f,days),a.value,b.value)}catch(_){out.textContent='Weather could not be loaded: try again.'}};
+ del.onclick=()=>{if(confirm(`Delete ${f.name}?`)){P.flights.splice(k,1);keep();draw();run()}};return d}))}
+const chipOf=r=>`<b class="s ${r.red?'r':r.list.length?'y':'g'}">${r.red?'RED':r.list.length?'CHECK':'OK'}</b>`;
+const rowsOf=rows=>table(rows.map(r=>[day(new Date(r.date)),chipOf(r),(r.list.join(', ')||'nothing flagged')+(r.info?`<br><small>${r.info}</small>`:'')]),['Date','','Forecast']);
+const brief=(o,from,to)=>`${o.head}${rowsOf(o.rows)}${iso(Date.parse(to))>o.rows[o.rows.length-1].date?`<p class="warn">After ${day(new Date(o.rows[o.rows.length-1].date))} there is no forecast yet. Open this again nearer the date.</p>`:''}`;
+// hourly forecast at the points, plus the same hours from each model
+async function fetchAt(points,hPa){const at=`latitude=${points.map(p=>p[0].toFixed(3))}&longitude=${points.map(p=>p[1].toFixed(3))}&forecast_days=${PF_DAYS}&wind_speed_unit=kn&timezone=GMT`,
+ lv=hPa?`,wind_speed_${hPa}hPa,wind_direction_${hPa}hPa`:'',get=async q=>{const r=await tf(`${OM}${at}&hourly=${q}`);if(!r.ok)throw r.status;return [].concat(await r.json()).map(x=>x.hourly)};
+ const [main,multi]=await Promise.all([get(`visibility,weather_code,precipitation,cloud_cover_low,temperature_2m,dew_point_2m,wind_gusts_10m,wind_speed_10m${lv}${hPa?`,temperature_${hPa}hPa,cloud_cover_${hPa}hPa`:''}`),
+  get(`weather_code,precipitation,wind_gusts_10m${lv}&models=${BLEND_MODELS}`).catch(()=>null)]);return {main,multi}}
+// what is flagged at one point and hour
+function look(W,k,i,hPa,vfr,ap){const h=W.main[k],base=h.cloud_cover_low[i]>=40?Math.max(0,Math.round((h.temperature_2m[i]-h.dew_point_2m[i])*4)*100):null,
+ cc=hPa?h[`cloud_cover_${hPa}hPa`][i]:0,t=hPa?h[`temperature_${hPa}hPa`][i]:null;
+ const w={ts:h.weather_code[i]>=95,vis:h.visibility[i],rain:h.precipitation[i]||0,base,agl:base,gust:h.wind_gusts_10m[i],ice:cc>=50&&t<=0&&t>=-20};
+ const r=blend(hazards(w),W.multi?modelsAt(W.multi[k],i):[],[],true);
+ if(vfr&&cc>=50)r.list.push('cloud at your level');
+ const own=pfLimits(w.vis,h.wind_speed_10m[i],w.gust,ap,P.minv,P.maxw);
+ return {list:[...own,...r.list.map(x=>x.replace(/ \(\d of \d models\)/,''))],red:own.length>0||r.colour==='#d32f2f',w}}
+const hour=(h,ms)=>Math.round((ms-Date.parse(h.time[0]+'Z'))/36e5);
+async function homeOutlook(){const W=await fetchAt([P.home.p]),h=W.main[0],today=iso(Date.now());
+ return pfDates(today,iso(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[];let red=false;
+  for(let i=0;i<h.time.length;i++){if(!h.time[i].startsWith(date)||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id);red||=r.red;hits.push([+h.time[i].slice(11,13),r.list]);if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
+  return {date,red,list:hits.length?pfMerge(hits):['no forecast'],info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
+async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0],burn=P.burn||toLb(BURN[ac.n]),stops=[P.home.p,...f.pts.map(x=>x.p),P.home.p];
+ const n=stops.length,nm=stops.slice(1).reduce((s,p,i)=>s+gc(stops[i],p).nm,0),fine=along(stops,100);
+ // sample every 25 nm or so (at most 20), plus airports with a TAF within 30 nm of the track
+ const S=[...along(stops,Math.max(3,Math.min(20,Math.ceil(nm/25)+1))),...nearStations(VIS.AP,fine,(a,b)=>gc(a,b).nm,30).map(s=>{const a=VIS.AP.find(x=>x[0]===s.id);return {x:s.x,p:[a[1],a[2]],id:s.id,ap:s.id}}),
+  ...f.pts.map((v,k)=>({x:stops.slice(1,k+2).reduce((d,p,j)=>d+gc(stops[j],p).nm,0),p:v.p,ap:v.ap?v.id:0})).filter(s=>s.ap)].sort((a,b)=>a.x-b.x);
+ S[0].ap=S[S.length-1].ap=P.home.id;
+ const ground=(await (await tf(`https://api.open-meteo.com/v1/elevation?latitude=${fine.map(s=>s.p[0].toFixed(4))}&longitude=${fine.map(s=>s.p[1].toFixed(4))}`)).json().catch(()=>({}))).elevation?.map(m=>m*3.2808);
+ const top=ground?Math.round(Math.max(...ground)/100)*100:null,feet=f.u==='F'?f.lv*100:f.u==='M'?+f.lv:+f.lv+(ground?ground.reduce((a,b)=>a+b,0)/ground.length:0),
+  [hPa]=nearestPL(feet/100),vfr=ac.heli||$('rules').value==='V'&&feet<15000,W=await fetchAt(S.map(s=>s.p),hPa);
+ const rows=days.map(date=>{const dep=f.z==='Z'?new Date(`${date}T${f.t}:00Z`):cairoToDate(`${date}T${f.t}`);let t=+dep,red=false,spread=0,models=0,worstHead=0,missing=false;const hits=[],winds=[];
+  for(let k=0;k<S.length;k++){const i=hour(W.main[k],t),h=W.main[k];if(h.weather_code[i]==null){missing=true;break}
+   const r=look(W,k,i,hPa,vfr,S[k].ap);red||=r.red;hits.push([new Date(t).getUTCHours(),r.list]);
+   const names=W.multi?BLEND_MODELS.split(','):[],wind=pfWind(names.length?names.map(m=>[W.multi[k][`wind_speed_${hPa}hPa_${m}`]?.[i],W.multi[k][`wind_direction_${hPa}hPa_${m}`]?.[i]]):[[h[`wind_speed_${hPa}hPa`][i],h[`wind_direction_${hPa}hPa`][i]]]);
+   if(wind){winds.push(wind);spread=Math.max(spread,wind.spread);models=Math.max(models,wind.n)}
+   if(k<S.length-1){const d=S[k+1].x-S[k].x;let gs=ac.tas;if(wind&&d>0.1){const s=solve(ac.tas,course(S[k].p,S[k+1].p),wind.dir,wind.spd);gs=s.gs;worstHead=Math.max(worstHead,s.head)}
+    if(gs<=0){red=true;hits.push([new Date(t).getUTCHours(),['wind stronger than your speed']]);gs=ac.tas/4}t+=d/gs*36e5}}
+  const list=missing?['no forecast for part of this flight yet']:pfMerge(hits);
+  if(top!=null&&f.u!=='A'&&feet<top+500){red=true;list.unshift(`your level is within 500 ft of, or below, ground at ${top.toLocaleString('en-GB')} ft`)}
+  if(!missing&&worstHead>=30)list.push(`headwind up to ${Math.round(worstHead)} kt`);
+  const w=pfWind(winds.map(x=>[x.spd,x.dir]));
+  return {date,red,list,info:missing?'':`takeoff ${zulu(dep)} / ${cairo(dep).slice(11)} Cairo LT · ${hm((t-dep)/6e4)} enroute · trip fuel ${Math.round((t-dep)/36e5*burn).toLocaleString('en-GB')} lb · wind at your level about ${w?`${pad(w.dir)}° ${Math.round(w.spd)} kt`:'not available'}${models>1?` · ${models} models, up to ${Math.round(spread)} kt apart`:' · one model only'}`}});
+ return {rows,head:`<p><b>${esc(f.name)}</b>: ${Math.round(nm)} nm at ${lvTxt(f)}, ${esc(ac.n)} at ${ac.tas} kt, ${burn} lb/hr (trip fuel excludes start, taxi and reserves). ${S.filter(s=>s.id).length?`TAF airports on the route: ${S.filter(s=>s.id).map(s=>s.id).join(' ')}. `:''}${top!=null?`Highest ground sampled ${top.toLocaleString('en-GB')} ft (spot heights, obstacles not checked).`:'Terrain could not be checked.'}</p><p>${P.minv||P.maxw?`Your limits: ${[P.minv&&`visibility ${P.minv} m`,P.maxw&&`landing wind ${P.maxw} kt`].filter(Boolean).join(', ')}.`:'No personal limits set in your profile.'}</p><p><small>Visibility: TAF/METAR near airports when they cover the hour, else the models. Storm, rain, gusts and wind: ECMWF, GFS, ICON, GEM and Météo-France compared. Turbulence is not included. Further days are less reliable. Advisory only.</small></p>`}}
+// flags for the next 10 days: home base and every saved flight
+let turn=0;
+async function run(){const me=++turn,out=$('pout'),head=box.querySelector('summary b');head.textContent='👤 My profile / ملفي';if(!P.home)return out.textContent='';out.textContent='Checking the next 10 days…';
+ try{const today=iso(Date.now()),days=pfDates(today,iso(Date.now()+9*864e5),today),home_=await homeOutlook(),R=[];
+  for(const f of P.flights)R.push([f.name,(await routine(f,days)).rows]);if(me!==turn)return;
+  const flags=[['Home '+P.home.id,home_],...R].flatMap(([n,rows])=>rows.filter(r=>r.list.length).map(r=>`${day(new Date(r.date))} · ${n}: ${r.list.join(', ')}`));
+  if(flags.length)head.innerHTML+=` <span style="color:#ffd34d">· ⚠ ${flags.length} flags, next 10 days</span>`;
+  out.innerHTML=`<h3>⚠ Flags, next 10 days / التنبيهات (${flags.length})</h3>${flags.length?`<ul>${flags.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p>Nothing flagged.</p>'}<details><summary>Home base ${esc(P.home.id)}: 10-day analysis</summary>${rowsOf(home_)}</details><p><small>Times are Zulu (Z). Checked when this page is open.</small></p>`;
+  const key=flags.join('|');if(flags.length&&key!==P.told&&window.Notification?.permission==='granted'){const r=await navigator.serviceWorker?.ready;r?.showNotification(`${flags.length} weather flags`,{body:flags.slice(0,3).join('\n'),tag:'profile',icon:'icon.svg'});P.told=key;keep()}
+ }catch(_){if(me===turn)out.textContent='Weather could not be loaded for your profile: reload to try again.'}}
+$('pbell').onclick=async()=>{if(!window.Notification||await Notification.requestPermission()!=='granted')return $('pmsg').textContent='Notifications are blocked or not supported here.';
+ $('pmsg').textContent='Alerts on: you are notified when the app is open and the flags change. It cannot alert while closed.';delete P.told;run()};
+ready.then(()=>{draw();if(P.home){run()}})}
