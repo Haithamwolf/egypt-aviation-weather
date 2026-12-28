@@ -181,7 +181,7 @@ async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0
   [hPa]=nearestPL(feet/100),vfr=ac.heli||$('rules').value==='V'&&feet<15000,W=await fetchAt(S.map(s=>s.p),hPa),T=await tafs(S.map(s=>s.ap));
  const fly=dep=>{let t=+dep,red=false,spread=0,models=0,worstHead=0,missing=false;const hits=[],winds=[],recs=[];
   for(let k=0;k<S.length;k++){const i=hour(W.main[k],t),h=W.main[k];if(h.weather_code[i]==null){missing=true;break}
-   const r=look(W,k,i,hPa,vfr,S[k].ap,T[S[k].ap],S[k].name,feet);red||=r.red;recs.push({where:S[k].name,p:S[k].p,hour:lhour(t),list:r.list,red:r.red,...r.m});hits.push([lhour(t),r.list]);
+   const r=look(W,k,i,hPa,vfr,S[k].ap,T[S[k].ap],S[k].name,feet);red||=r.red;recs.push({where:S[k].name,p:S[k].p,eta:ltime(t),hour:lhour(t),list:r.list,red:r.red,...r.m});hits.push([lhour(t),r.list]);
    const names=W.multi?BLEND_MODELS.split(','):[],wind=pfWind(names.length?names.map(m=>[W.multi[k][`wind_speed_${hPa}hPa_${m}`]?.[i],W.multi[k][`wind_direction_${hPa}hPa_${m}`]?.[i]]):[[h[`wind_speed_${hPa}hPa`][i],h[`wind_direction_${hPa}hPa`][i]]]);
    if(wind){winds.push(wind);spread=Math.max(spread,wind.spread);models=Math.max(models,wind.n)}
    const rec=recs[recs.length-1],leg=Math.min(k,S.length-2);if(wind&&gc(S[leg].p,S[leg+1].p).nm>0.1)rec.xw=pfCross(wind.spd,wind.dir,course(S[leg].p,S[leg+1].p));
@@ -199,12 +199,13 @@ async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0
   if(low)list.unshift(`your level is within 500 ft of, or below, ground at ${top.toLocaleString('en-GB')} ft`);
   if(head>=30)list.push(`headwind up to ${Math.round(head)} kt`);
   const clear=ok.filter(x=>!low&&x.worstHead<30&&!x.hits.some(h=>h[1].length)).map(x=>lhour(+x.dep));
-  const when=f.t?`takeoff ${ltime(+ok[0].dep)} LT`:`takeoff hours with no flags: ${clear.length?pfRanges(clear):'none'}`;
+  const air=range(ok.map(x=>x.min),m=>`${Math.floor(Math.round(m)/60)} h ${Math.round(m)%60} min`);
+  const when=f.t?`takeoff ${ltime(+ok[0].dep)} LT, flight time ${air}, back home ${ltime(+ok[0].dep+ok[0].min*6e4)} LT`:`flight time ${air} · takeoff hours with no flags: ${clear.length?pfRanges(clear):'none'}`;
   const rings=[],ymd=date.replace(/-/g,'');
   if(ND){for(const n of areaHits(Object.entries(ND.n).filter(([,v])=>v.i.startsWith('HE')&&v.s<=ymd+'2359'&&(!v.e||v.e>=ymd+'0000')),stops,feet).near)if(n.level&&n.nm<=1){rings.push(areaRing(n.shape));list.push(`route meets NOTAM danger or restricted area ${n.id} (top ${n.top.s})`)}}
   const wind_=c=>pfWindTxt(c.dir,c.wind,c.gust),isStop=c=>names.includes(c.where)&&!c.where.startsWith('between');
   const places=pfWorst(ok.flatMap(x=>x.recs)).map(c=>{const [vis,,base,rain]=reading(c);return {name:c.where,p:c.p,stop:isStop(c),level:c.red?'r':c.list.size?'y':'g',vis,base,rain,wind:wind_(c),over:overWind(c),
-   rx:c.rx?`${c.rx.kt} kt from ${c.rx.side}, RWY ${c.rx.rw}`:'',xw:c.xw?`${c.xw.kt} kt from ${c.xw.side}`:'',when:c.hours.size?pfRanges(c.hours):'',issues:pfDetail([...c.list],c,P.minv)}});
+   rx:c.rx?`${c.rx.kt} kt from ${c.rx.side}, RWY ${c.rx.rw}`:'',xw:c.xw?`${c.xw.kt} kt from ${c.xw.side}`:'',when:f.t?`overhead ${(v=>v.length>2?`${v[0]} to ${v[v.length-1]}`:v.join(' and '))([...new Set(ok[0].recs.filter(r=>r.where===c.where).map(r=>r.eta))])} LT`:c.hours.size?pfRanges(c.hours):'',issues:pfDetail([...c.list],c,P.minv)}});
   const more=(f.t?'':'<p class="warn">No takeoff time chosen: this covers every takeoff hour, so some warnings can be outside your flight. Set your takeoff time above and press Report.</p>')+pfMap(stops,places,rings);
   const worst=pfWorst(ok.flatMap(x=>x.recs).map(r=>({...r,where:''})))[0];
   return {date,red:low||(f.t?ok[0].red:ok.every(x=>x.red)),list:pfDetail(list,worst,P.minv),more,fuel:[range(ok.map(x=>x.min),hm),range(ok.map(x=>x.min),m=>Math.round(m/60*burn).toLocaleString('en-GB'))],info:`${ND?'':'NOTAM areas NOT checked (list did not load) · '}${when} · lowest visibility ${pfKm(worst.vis)} · ${worst.base==null?'no low cloud':`lowest cloud base about ${worst.base.toLocaleString('en-GB')} ft`} · wind at your level about ${w?`${pad(w.dir)}° ${Math.round(w.spd)} kt`:'not available'}${models>1?` · ${models} models, up to ${Math.round(spread)} kt apart`:' · one model only'}`}});
