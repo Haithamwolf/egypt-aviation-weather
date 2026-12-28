@@ -20,11 +20,14 @@ const show=()=>{const bb=area.value,[w,south,e,n]=bb.split(',').map(Number),H=Ma
 const fit=path=>{const la=path.map(p=>p[0]),lo=path.map(p=>p[1]);let s=Math.min(...la),n=Math.max(...la),w=Math.min(...lo),e=Math.max(...lo);
  let x=Math.max((e-w)*1.3,5),y=Math.max((n-s)*1.3,3.5);x=Math.max(x,y);y=Math.max(y,x*.6);
  const cx=(w+e)/2,cy=(s+n)/2;return [cx-x/2,cy-y/2,cx+x/2,cy+y/2].map(v=>v.toFixed(2)).join()};
+const home=document.getElementById('homewindy');
 // the flight folder hands its route to the Windy map; take the same points
 const windy=window.windySetup;
 if(windy)window.windySetup=(key,path,A,B)=>{windy(key,path,A,B);if(key!=='low'||!A)return;route={path,A,B};
  const o=area.querySelector('[data-route]')||area.appendChild(Object.assign(document.createElement('option'),{textContent:'My route / خط السير'}));
- o.dataset.route=1;o.value=fit(path);area.value=o.value;show()};
+ o.dataset.route=1;o.value=fit(path);area.value=o.value;
+ // flight folder: the picture belongs inside the briefing, not under the empty form
+ if(!home)[...document.querySelectorAll('#pack h2.sec')].find(h=>h.textContent.startsWith('02'))?.after(box);show()};
 layer.onchange=area.onchange=box.querySelector('button').onclick=show;
-const after=document.getElementById('homewindy')||document.getElementById('out');
-after?after.after(box):document.body.append(box);show()})();
+if(home){home.after(box);show()}
+else{box.className='';box.querySelector('p small').append(' The picture shows the weather now, not at your flight time. / الصورة للطقس الآن وليس وقت رحلتك.')}})();
