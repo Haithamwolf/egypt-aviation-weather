@@ -1,0 +1,32 @@
+/* Screen only: cockpit look. Print keeps the page's own styles. No letter-spacing: it breaks Arabic joining. */
+@media screen{
+:root{--bg:#060d18;--card:#0e1a2c;--card2:#14243c;--line:#233756;--ink:#e8f1fb;--mute:#8ea4c2;--cy:#3fd2ff;--mg:#ff5fd2;--mono:ui-monospace,"SF Mono","Roboto Mono",Menlo,Consolas,monospace}
+html{color-scheme:dark;background:var(--bg)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;background:linear-gradient(180deg,#0d2038,var(--bg) 420px) no-repeat;color:var(--ink);line-height:1.45;font-variant-numeric:tabular-nums;padding:14px}
+h2{font-size:1.5rem;margin:14px 0 4px;line-height:1.2}h3{font-size:1.05rem;border-inline-start:3px solid var(--cy);padding-inline-start:8px;margin:18px 0 8px}
+a,button{color:var(--cy)}small{color:var(--mute);opacity:1}
+button{border:1px solid var(--line);background:var(--card2);border-radius:10px;min-height:38px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--cy)}:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+a.cta{display:flex!important;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#0b63b6,#0a3f7d);color:#fff;border:1px solid #2b8be0!important;border-radius:14px!important;padding:16px!important;text-decoration:none;font-weight:700;box-shadow:0 8px 24px #0008}
+a.cta::after{content:"›";font-size:1.6rem;line-height:1}[dir=rtl] a.cta::after{content:"‹"}
+.box,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 4px 16px #0005}
+.box:empty{display:none}summary{cursor:pointer;min-height:24px}
+table{font-size:13px}th{color:var(--mute);font-weight:600}td,th{padding:6px 4px;border-bottom:1px solid var(--line)}
+input,select,textarea{background:#08121f;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;font-family:inherit}
+input:focus,select:focus,textarea:focus{border-color:var(--cy);outline:none;box-shadow:0 0 0 3px #3fd2ff33}
+input[type=radio],input[type=checkbox]{min-height:0;accent-color:var(--cy)}
+#tiles small{color:#000;opacity:.72;font-weight:600}select{max-width:100%}
+#tiles{gap:10px}#tiles a{border-radius:14px;padding:12px;box-shadow:0 4px 14px #0006;transition:transform .12s}#tiles a:active{transform:scale(.97)}#tiles big{font-family:var(--mono);font-size:1.45rem}
+pre{font-family:var(--mono);background:#08121f;border-radius:8px;padding:8px;color:#b9f6c8}
+iframe{border-radius:14px}
+/* flight folder form */
+#form .sh{margin:6px 0 4px}#form label{font-size:13px;color:var(--mute);margin:6px 0;min-width:0}#form input,#form select{color:var(--ink);font-size:16px;margin-top:3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:end}.g2 fieldset,.g2 .wide,.g2 label:has(#burn){grid-column:1/-1}
+.rt{border-inline-start:3px solid var(--mg);padding-inline-start:10px;margin-bottom:6px}
+#from,#to,#vp,#alt1,#alt2{font-family:var(--mono);text-transform:uppercase}
+.rt ol li{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+fieldset label:has(input[type=radio]){border-color:var(--line)!important;background:var(--card2);color:var(--ink)!important}
+fieldset label:has(:checked){border-color:var(--cy)!important;background:#0b3d63}
+#gobtn{background:linear-gradient(135deg,#3fd2ff,#1e8fe0);color:#04101f;border:0;border-radius:14px;min-height:54px;font-weight:800;margin-top:8px;box-shadow:0 8px 24px #1e8fe055}
+#pack{color:#14243d;border-radius:14px}#pack th{color:#fff}#pack td,#pack th{border:1px solid #ccd}#pack h3{border-color:#1558b0}#pack small{color:#4a5872}#pack pre{background:#f3f5f8;color:#14243d}#pack button{background:#fff;color:#1558b0;border-color:#1558b0}#pack details,#out details{background:#eef1f6;color:#18233d;box-shadow:none}
+}
