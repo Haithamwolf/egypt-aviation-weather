@@ -50,6 +50,8 @@ function paint(){const {route,track,P}=data,E=viewer.entities,col=s=>C.Color.fro
   if(p.ts)E.add({name:'Thunderstorm',description:x(info(p)),position:at(p,15000),cylinder:{length:30000/3.281*ex,topRadius:arrow*900,bottomRadius:arrow*400,material:C.Color.RED.withAlpha(.3)}});
   const marks=[p.ts&&'⚡',p.turb&&'≋',p.ice&&'❄',p.vis!=null&&p.vis<5000&&'🌫'].filter(Boolean).join(' ');
   if(marks)label(p,marks,hz(p).join(', '),p.alt-700,'#ffd43b',20)});
+ const top=track.reduce((a,p)=>p.g>a.g?p:a);
+ E.add({name:'Highest ground on the route',position:at(top,top.g+800),label:{text:`▲ ${Math.round(top.g).toLocaleString('en-GB')} ft`,font:'bold 13px sans-serif',outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,disableDepthTestDistance:Infinity}});
  label(P[0],route.A,route.A,P[0].alt+2500,'#ff8ac6',16);label(P[P.length-1],route.B,route.B,P[P.length-1].alt+2500,'#ff8ac6',16);
  viewer.scene.requestRender()}
 const stop=()=>{clearInterval(timer);timer=0};
@@ -64,7 +66,7 @@ window.satFly=(p,q)=>{stop();chase(p,q)};
 window.satMap=async(box,d)=>{data=d;stop();
  let wrap=box.querySelector('.sat3d');
  if(!wrap){wrap=document.createElement('div');wrap.className='sat3d';
-  wrap.innerHTML=`<h4>Real 3D: terrain, path and weather / المنظر الحقيقي ثلاثي الأبعاد</h4><p><button type="button" data-v="fly">▶ Fly the route / طيران</button> <button type="button" data-v="whole">Whole route / كامل المسار</button></p><div class="m" style="height:480px;border-radius:8px;overflow:hidden;direction:ltr;background:#000"></div><p><small>One finger turns, two fingers zoom and tilt. Tap the path or an arrow for height, time (Z) and weather. Heights of ground, path and cloud are stretched by the same amount. Satellite picture from 2016-2017; weather is the forecast, advisory only. / الطقس تنبؤ للاسترشاد فقط</small></p>`;
+  wrap.innerHTML=`<h4>Real 3D: terrain, path and weather / المنظر الحقيقي ثلاثي الأبعاد</h4><p><button type="button" data-v="fly">▶ Fly the route / طيران</button> <button type="button" data-v="whole">Whole route / كامل المسار</button></p><p style="clear:both"><small><b style="color:#ff1493">━</b> your path · <b style="color:#ff2d2d">━</b> too low · wind arrows: <b style="color:#7CFC9A">under 15</b>, <b style="color:#ffe066">15-29</b>, <b style="color:#ff6b6b">30+ kt</b> · ⚡ storm ≋ turbulence ❄ icing 🌫 low visibility</small></p><div class="m" style="height:480px;border-radius:8px;overflow:hidden;direction:ltr;background:#000"></div><p><small>One finger turns, two fingers zoom and tilt. Tap the path or an arrow for height, time (Z) and weather. Heights of ground, path and cloud are stretched by the same amount. Satellite picture from 2016-2017; weather is the forecast, advisory only. / الطقس تنبؤ للاسترشاد فقط</small></p>`;
   box.querySelector('.ctl').after(wrap);viewer=null;
   wrap.querySelector('[data-v=fly]').onclick=()=>viewer&&fly();wrap.querySelector('[data-v=whole]').onclick=()=>viewer&&whole()}
  try{await lib();C=window.Cesium;
@@ -76,6 +78,6 @@ window.satMap=async(box,d)=>{data=d;stop();
     baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,requestRenderMode:true});
    viewer.scene.globe.depthTestAgainstTerrain=true}
   else if(want!==ex){ex=want;viewer.terrainProvider=ground(ex)}
-  paint();whole();
- }catch(e){viewer=null;wrap.querySelector('.m').textContent='3D view could not be shown on this device: '+e.message}};
+  paint();whole();return true;
+ }catch(e){viewer=null;wrap.querySelector('.m').textContent='3D view could not be shown on this device: '+e.message;return false}};
 })();

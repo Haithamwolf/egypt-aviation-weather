@@ -8,3 +8,9 @@ assert(nearby(line).every(n=>n.every(p=>loaded.has(key(p)))));
 // the old way (tiles of the line points only) misses some on this route
 const old=new Set(line.map(key)),missed=nearby(line).flat().filter(p=>!old.has(key(p))).length;
 assert(missed>0);console.log('fly3d ok, old code would miss',missed);
+// AGL line: never below the asked height, never steeper than the slope
+const follow=eval(src.match(/const follow=(\(pts,agl,slope=200\)=>.*);\n/)[1]);
+const hills=[...Array(200)].map((_,i)=>({s:i*.5,g:i%20<3?3000:200})),h=follow(hills,1000);
+assert(hills.every((p,i)=>h[i]>=p.g+1000));
+assert(h.every((v,i)=>!i||Math.abs(v-h[i-1])<=100.001));
+console.log('follow ok');
