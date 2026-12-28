@@ -11,7 +11,7 @@ async function save(q, r) {
 
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(BOX).then(c => Promise.allSettled(['./', 'index.html', 'flight.html', 'theme.css', 'sun.js', 'icon.svg', 'manifest.webmanifest'].map(u => c.add(u)))));
+  e.waitUntil(caches.open(BOX).then(c => Promise.allSettled(['./', 'index.html', 'flight.html', 'theme.css', 'sun.js', 'blend.js', 'icon.svg', 'manifest.webmanifest'].map(u => c.add(u)))));
 });
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 

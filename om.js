@@ -35,7 +35,7 @@ async function apply(data,points,at,now=Date.now()){
     vals=[...Array(24)].map((_,h)=>best(src,day+h*36e5,null,now)),n=low(...vals);
     // where the TAF covers the whole day it is the answer; otherwise keep whichever is lower
     return src.code&&vals.every((_,h)=>taf(src.text,src.code,day+h*36e5,now)!=null)?n:low(v,n)})}))}
-return {airport,taf,metar,apply}})();
+return {AP,airport,taf,metar,apply}})();
 if(typeof module!=='undefined')module.exports=VIS;
 // Free weather service (Open-Meteo) limits requests. Reuse answers for 30 minutes; when refused, use the NOAA GFS backup, or a saved copy.
 (()=>{
