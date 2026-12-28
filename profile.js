@@ -15,7 +15,9 @@ function pfMerge(hits){const by={},W='wind above your landing limit at ',aps=[..
 // the pilot's own limits: visibility anywhere on the way, wind (steady or gust) at airports
 function pfLimits(vis,wind,gust,ap,minv,maxw){const out=[];if(minv&&vis!=null&&vis<minv)out.push('visibility below your minimum');
  const w=Math.max(wind??0,gust??0);if(ap&&maxw&&w>maxw)out.push(`wind above your landing limit at ${ap}`);return out}
-if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits};
+// strongest wind or gust in a TAF's groups for one hour, null when the groups give none
+function pfTafWind(groups){const v=(groups||[]).flatMap(([,x])=>[...x.matchAll(/(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT/g)].map(m=>+(m[2]||m[1])));return v.length?Math.max(...v):null}
+if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits,pfTafWind};
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
@@ -75,17 +77,22 @@ async function fetchAt(points,hPa){const at=`latitude=${points.map(p=>p[0].toFix
  const [main,multi]=await Promise.all([get(`visibility,weather_code,precipitation,cloud_cover_low,temperature_2m,dew_point_2m,wind_gusts_10m,wind_speed_10m${lv}${hPa?`,temperature_${hPa}hPa,cloud_cover_${hPa}hPa`:''}`),
   get(`weather_code,precipitation,wind_gusts_10m${lv}&models=${BLEND_MODELS}`).catch(()=>null)]);return {main,multi}}
 // what is flagged at one point and hour
-function look(W,k,i,hPa,vfr,ap){const h=W.main[k],base=h.cloud_cover_low[i]>=40?Math.max(0,Math.round((h.temperature_2m[i]-h.dew_point_2m[i])*4)*100):null,
+// TAFs for the airports among these, keyed by ICAO
+async function tafs(ids){const l=[...new Set(ids.filter(x=>/^[A-Z]{4}$/.test(x||'')))];if(!l.length)return {};
+ const r=await reports(l).catch(()=>({}));return Object.fromEntries(l.map(i=>[i,r[i]?.[1]]))}
+function look(W,k,i,hPa,vfr,ap,taf){const h=W.main[k],base=h.cloud_cover_low[i]>=40?Math.max(0,Math.round((h.temperature_2m[i]-h.dew_point_2m[i])*4)*100):null,
  cc=hPa?h[`cloud_cover_${hPa}hPa`][i]:0,t=hPa?h[`temperature_${hPa}hPa`][i]:null;
  const w={ts:h.weather_code[i]>=95,vis:h.visibility[i],rain:h.precipitation[i]||0,base,agl:base,gust:h.wind_gusts_10m[i],ice:cc>=50&&t<=0&&t>=-20};
- const r=blend(hazards(w),W.multi?modelsAt(W.multi[k],i):[],[],true);
+ const g=taf?tafAt(taf,new Date(h.time[i]+'Z')):null,tw=pfTafWind(g),tok=(g||[]).flatMap(([,x])=>flagged(x)).filter(t=>!/KT$|^\d{4}$/.test(t));
+ const r=blend(hazards(w),W.multi?modelsAt(W.multi[k],i):[],tok.length?[{id:`${ap} TAF`,tokens:[...new Set(tok)]}]:[],true);
  if(vfr&&cc>=50)r.list.push('cloud at your level');
- const own=pfLimits(w.vis,h.wind_speed_10m[i],w.gust,ap,P.minv,P.maxw);
+ // at an airport the TAF's wind replaces the model's for the hours it covers
+ const own=pfLimits(w.vis,tw??h.wind_speed_10m[i],tw==null?w.gust:0,ap,P.minv,P.maxw);
  return {list:[...own,...r.list.map(x=>x.replace(/ \(\d of \d models\)/,''))],red:own.length>0||r.colour==='#d32f2f',w}}
 const hour=(h,ms)=>Math.round((ms-Date.parse(h.time[0]+'Z'))/36e5);
-async function homeOutlook(){const W=await fetchAt([P.home.p]),h=W.main[0],today=iso(Date.now());
+async function homeOutlook(){const W=await fetchAt([P.home.p]),T=await tafs([P.home.id]),h=W.main[0],today=iso(Date.now());
  return pfDates(today,iso(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[];let red=false;
-  for(let i=0;i<h.time.length;i++){if(!h.time[i].startsWith(date)||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id);red||=r.red;hits.push([+h.time[i].slice(11,13),r.list]);if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
+  for(let i=0;i<h.time.length;i++){if(!h.time[i].startsWith(date)||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id,T[P.home.id]);red||=r.red;hits.push([+h.time[i].slice(11,13),r.list]);if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
   return {date,red,list:hits.length?pfMerge(hits):['no forecast'],info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
 async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0],burn=P.burn||toLb(BURN[ac.n]),stops=[P.home.p,...f.pts.map(x=>x.p),P.home.p];
  const n=stops.length,nm=stops.slice(1).reduce((s,p,i)=>s+gc(stops[i],p).nm,0),fine=along(stops,100);
@@ -95,10 +102,10 @@ async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0
  S[0].ap=S[S.length-1].ap=P.home.id;
  const ground=(await (await tf(`https://api.open-meteo.com/v1/elevation?latitude=${fine.map(s=>s.p[0].toFixed(4))}&longitude=${fine.map(s=>s.p[1].toFixed(4))}`)).json().catch(()=>({}))).elevation?.map(m=>m*3.2808);
  const top=ground?Math.round(Math.max(...ground)/100)*100:null,feet=f.u==='F'?f.lv*100:f.u==='M'?+f.lv:+f.lv+(ground?ground.reduce((a,b)=>a+b,0)/ground.length:0),
-  [hPa]=nearestPL(feet/100),vfr=ac.heli||$('rules').value==='V'&&feet<15000,W=await fetchAt(S.map(s=>s.p),hPa);
+  [hPa]=nearestPL(feet/100),vfr=ac.heli||$('rules').value==='V'&&feet<15000,W=await fetchAt(S.map(s=>s.p),hPa),T=await tafs(S.map(s=>s.ap));
  const rows=days.map(date=>{const dep=f.z==='Z'?new Date(`${date}T${f.t}:00Z`):cairoToDate(`${date}T${f.t}`);let t=+dep,red=false,spread=0,models=0,worstHead=0,missing=false;const hits=[],winds=[];
   for(let k=0;k<S.length;k++){const i=hour(W.main[k],t),h=W.main[k];if(h.weather_code[i]==null){missing=true;break}
-   const r=look(W,k,i,hPa,vfr,S[k].ap);red||=r.red;hits.push([new Date(t).getUTCHours(),r.list]);
+   const r=look(W,k,i,hPa,vfr,S[k].ap,T[S[k].ap]);red||=r.red;hits.push([new Date(t).getUTCHours(),r.list]);
    const names=W.multi?BLEND_MODELS.split(','):[],wind=pfWind(names.length?names.map(m=>[W.multi[k][`wind_speed_${hPa}hPa_${m}`]?.[i],W.multi[k][`wind_direction_${hPa}hPa_${m}`]?.[i]]):[[h[`wind_speed_${hPa}hPa`][i],h[`wind_direction_${hPa}hPa`][i]]]);
    if(wind){winds.push(wind);spread=Math.max(spread,wind.spread);models=Math.max(models,wind.n)}
    if(k<S.length-1){const d=S[k+1].x-S[k].x;let gs=ac.tas;if(wind&&d>0.1){const s=solve(ac.tas,course(S[k].p,S[k+1].p),wind.dir,wind.spd);gs=s.gs;worstHead=Math.max(worstHead,s.head)}
@@ -108,7 +115,7 @@ async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0
   if(!missing&&worstHead>=30)list.push(`headwind up to ${Math.round(worstHead)} kt`);
   const w=pfWind(winds.map(x=>[x.spd,x.dir]));
   return {date,red,list,info:missing?'':`takeoff ${zulu(dep)} / ${cairo(dep).slice(11)} Cairo LT · ${hm((t-dep)/6e4)} enroute · trip fuel ${Math.round((t-dep)/36e5*burn).toLocaleString('en-GB')} lb · wind at your level about ${w?`${pad(w.dir)}° ${Math.round(w.spd)} kt`:'not available'}${models>1?` · ${models} models, up to ${Math.round(spread)} kt apart`:' · one model only'}`}});
- return {rows,head:`<p><b>${esc(f.name)}</b>: ${Math.round(nm)} nm at ${lvTxt(f)}, ${esc(ac.n)} at ${ac.tas} kt, ${burn} lb/hr (trip fuel excludes start, taxi and reserves). ${S.filter(s=>s.id).length?`TAF airports on the route: ${S.filter(s=>s.id).map(s=>s.id).join(' ')}. `:''}${top!=null?`Highest ground sampled ${top.toLocaleString('en-GB')} ft (spot heights, obstacles not checked).`:'Terrain could not be checked.'}</p><p>${P.minv||P.maxw?`Your limits: ${[P.minv&&`visibility ${P.minv} m`,P.maxw&&`landing wind ${P.maxw} kt`].filter(Boolean).join(', ')}.`:'No personal limits set in your profile.'}</p><p><small>Visibility: TAF/METAR near airports when they cover the hour, else the models. Storm, rain, gusts and wind: ECMWF, GFS, ICON, GEM and Météo-France compared. Turbulence is not included. Further days are less reliable. Advisory only.</small></p>`}}
+ return {rows,head:`<p><b>${esc(f.name)}</b>: ${Math.round(nm)} nm at ${lvTxt(f)}, ${esc(ac.n)} at ${ac.tas} kt, ${burn} lb/hr (trip fuel excludes start, taxi and reserves). ${S.filter(s=>s.id).length?`TAF airports on the route: ${S.filter(s=>s.id).map(s=>s.id).join(' ')}. `:''}${top!=null?`Highest ground sampled ${top.toLocaleString('en-GB')} ft (spot heights, obstacles not checked).`:'Terrain could not be checked.'}</p><p>${P.minv||P.maxw?`Your limits: ${[P.minv&&`visibility ${P.minv} m`,P.maxw&&`landing wind ${P.maxw} kt`].filter(Boolean).join(', ')}.`:'No personal limits set in your profile.'}</p><p><small>Visibility and airport wind: TAF near airports when it covers the hour, else the models. Storm, rain, gusts and wind: ECMWF, GFS, ICON, GEM and Météo-France compared. Turbulence is not included. Further days are less reliable. Advisory only.</small></p>`}}
 // flags for the next 10 days: home base and every saved flight
 let turn=0;
 async function run(){const me=++turn,out=$('pout'),head=box.querySelector('summary b');head.textContent='👤 My profile / ملفي';if(!P.home)return out.textContent='';out.textContent='Checking the next 10 days…';
