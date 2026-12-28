@@ -12,6 +12,6 @@ function blend(base,models,stations,low){
   if(key==='code'&&k*2>=v.length)red=true}
  for(const s of stations)if(s.tokens.length){list.push(`${s.id} reports ${s.tokens.join(' ')}`);if(s.tokens.some(t=>/TS|CB$/.test(t)))red=true}
  return {list,colour:red?'#d32f2f':list.length?'#f59f00':'#2f9e44'}}
-// airports [id,lat,lon] within 30 nm of the track, each tied to its nearest sample point
-const nearStations=(airports,samples,nm)=>airports.flatMap(a=>{let k=-1,d=30;samples.forEach((s,i)=>{const x=nm([a[1],a[2]],s.p);if(x<=d){d=x;k=i}});return k<0?[]:[{id:a[0],k}]});
+// airports [id,lat,lon] within max nm of the track (samples {x,p}): how far along and how far off, in track order
+const nearStations=(airports,track,nm,max)=>airports.flatMap(a=>{let off=Infinity,x=0;for(const s of track){const d=nm([a[1],a[2]],s.p);if(d<off){off=d;x=s.x}}return off<=max?[{id:a[0],x,off}]:[]}).sort((a,b)=>a.x-b.x);
 if(typeof module!=='undefined')module.exports={blend,modelsAt,nearStations,BLEND_MODELS};

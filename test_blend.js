@@ -9,5 +9,5 @@ assert.strictEqual(blend(green,[{code:null,rain:null,gust:40}],[],true).list[0],
 r=blend(green,[],[{id:'HEMA',tokens:['TSRA']},{id:'HELX',tokens:[]}],true);assert.deepStrictEqual(r,{list:['HEMA reports TSRA'],colour:'#d32f2f'});
 assert.strictEqual(modelsAt({weather_code_gfs_seamless:[3]},0).filter(m=>m.code===3).length,1);
 const flat=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])*60;
-assert.deepStrictEqual(nearStations([['A',0,0],['B',5,5],['C',0,1.1]],[{p:[0,0]},{p:[0,1]}],flat),[{id:'A',k:0},{id:'C',k:1}]);
+const n=nearStations([['C',0,1.1],['A',0,0],['B',5,5]],[{x:0,p:[0,0]},{x:60,p:[0,1]}],flat,30);assert.deepStrictEqual(n.map(s=>[s.id,s.x,Math.round(s.off)]),[['A',0,0],['C',60,6]]);
 console.log('blend ok')
