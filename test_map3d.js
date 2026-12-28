@@ -1,9 +1,7 @@
-const assert=require('assert'),{kml}=require('./map3d.js');
-const p=(lat,lon,o)=>({lat,lon,s:0,alt:3281,temp:20,spd:6,dir:306,time:new Date('2026-12-29T10:00Z'),...o});
-const out=kml({route:{A:'HECA',B:'<HESN>'},track:[p(30,31),p(24,33)],P:[p(30,31),p(24,33,{turb:true,spd:null})]});
-assert(out.includes('31.00000,30.00000,1000'),'lon,lat,metres');
-assert(out.includes('<heading>126</heading>'),'arrow points downwind');
-assert(out.includes('&lt;HESN&gt;')&&!out.includes('<HESN>'),'names escaped');
-assert(out.includes('<name>Turbulence</name>')&&out.includes('10:00Z'));
-require('fs').writeFileSync('/tmp/t.kml',out);
+const assert=require('assert'),{parent,heights}=require('./map3d.js');
+assert.deepStrictEqual(parent(5,6,3),{z:3,x:5,y:6,size:256,px:0,py:0});
+assert.deepStrictEqual(parent(4097,8195,14),{z:12,x:1024,y:2048,size:64,px:64,py:192});
+const d=new Uint8ClampedArray(256*256*4);for(let k=0;k<d.length;k+=4){d[k]=128;d[k+1]=100}
+assert.strictEqual(heights(d,parent(0,0,3),3)[4224],300,'metres, stretched');
+d.fill(0);assert.strictEqual(heights(d,parent(0,0,3),1)[0],-135,'sea floor is cut off');
 console.log('map3d ok')

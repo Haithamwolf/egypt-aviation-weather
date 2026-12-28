@@ -1,59 +1,81 @@
-// Real-ground view of the flight folder route: satellite picture draped on terrain, with the forecast weather,
-// and the same route as a Google Earth (KML) file. Data comes from fly3d.js. Free, no key.
+// Real 3D view of the flight folder route: a globe with terrain and satellite picture, the path at its flight
+// height, and the forecast wind, cloud, rain and hazards where they are. Data comes from fly3d.js. Free, no key.
 (()=>{
 const IMG='https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',
- DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+ DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',LIB='https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/',
  CREDIT='<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · terrain: Mapzen / AWS open data';
 const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]),
  wt=p=>p.spd==null?'—':String(Math.round(p.dir)).padStart(3,'0')+'/'+Math.round(p.spd)+' kt',
  hz=p=>[p.ts&&'Thunderstorm',p.turb&&'Turbulence',p.ice&&'Icing',p.vis!=null&&p.vis<5000&&'Low visibility',p.rain>=.1&&'Rain'].filter(Boolean),
  info=p=>`${Math.round(p.s)} NM · ${p.time.toISOString().slice(11,16)}Z · ${Math.round(p.alt).toLocaleString('en-GB')} ft · wind ${wt(p)} · ${Math.round(p.temp)}°C${hz(p).length?' · '+hz(p).join(', '):''}`;
-// altitudes in feet are written to KML in metres above sea level
-function kml({route,track,P}){
- const at=p=>`${p.lon.toFixed(5)},${p.lat.toFixed(5)},${Math.round(p.alt/3.281)}`,
-  point=(name,p,note,style)=>`<Placemark><name>${x(name)}</name><description>${x(note)}</description><styleUrl>#${style}</styleUrl><Point><altitudeMode>absolute</altitudeMode><coordinates>${at(p)}</coordinates></Point></Placemark>`,
-  head=p=>Math.round((p.dir+180)%360);
- return `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(route.A)}-${x(route.B)} ${P[0].time.toISOString().slice(0,16).replace('T',' ')}Z</name><description>Forecast snapshot, advisory only. Times are Zulu (UTC). It does not update: make a new file before the flight.</description>
-<Style id="path"><LineStyle><color>ff9314ff</color><width>4</width></LineStyle><PolyStyle><color>339314ff</color></PolyStyle></Style><Style id="hz"><IconStyle><color>ff2b92ff</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/caution.png</href></Icon></IconStyle></Style>
-${P.map((p,i)=>p.spd==null?'':`<Style id="w${i}"><IconStyle><heading>${head(p)}</heading><Icon><href>http://maps.google.com/mapfiles/kml/shapes/arrow.png</href></Icon></IconStyle></Style>`).join('')}
-<Placemark><name>Planned path</name><styleUrl>#path</styleUrl><LineString><extrude>1</extrude><altitudeMode>absolute</altitudeMode><coordinates>${track.map(at).join(' ')}</coordinates></LineString></Placemark>
-${P.map((p,i)=>p.spd==null?'':point(wt(p),p,info(p),'w'+i)).join('')}
-${P.filter(p=>hz(p).length).map(p=>point(hz(p).join(', '),p,info(p),'hz')).join('')}
-${point(route.A,P[0],info(P[0]),'hz').replace('#hz','#path')}${point(route.B,P[P.length-1],info(P[P.length-1]),'path')}</Document></kml>`}
-if(typeof module!=='undefined'){module.exports={kml};return}
+// the globe asks for tiles finer than the height data has: cut them out of the level 12 tile above
+const parent=(tx,ty,level,max=12)=>{const z=Math.min(level,max),k=2**(level-z);return {z,x:Math.floor(tx/k),y:Math.floor(ty/k),size:256/k,px:(tx%k)*256/k,py:(ty%k)*256/k}};
+// height picture to a 65 x 65 grid of metres, stretched by ex
+function heights(d,t,ex){const out=new Float32Array(65*65);
+ for(let j=0;j<65;j++)for(let i=0;i<65;i++){const k=4*(Math.min(255,Math.floor(t.py+j/64*t.size))*256+Math.min(255,Math.floor(t.px+i/64*t.size)));
+  out[j*65+i]=Math.max(-135,d[k]*256+d[k+1]+d[k+2]/256-32768)*ex}
+ return out}
+if(typeof module!=='undefined'){module.exports={parent,heights};return}
 
-let map=null,marks=[],data=null;
-const lib=()=>window.maplibregl?0:new Promise((ok,no)=>{const base='https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.';
- document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:base+'css'}),Object.assign(document.createElement('style'),{textContent:'.sat3d .maplibregl-ctrl button{margin:0;border-radius:0}'}));
- document.head.append(Object.assign(document.createElement('script'),{src:base+'js',onload:ok,onerror:()=>no(Error('map library did not load'))}))});
-const line=(pts,low)=>({type:'Feature',properties:{low},geometry:{type:'LineString',coordinates:pts.map(p=>[p.lon,p.lat])}});
-function paint(){const {route,track,P}=data;
- // red where the requested level is too low
+let viewer=null,data=null,ex=3,timer=0,C;
+// the style sheet must be in before the globe is made, or it is drawn a few pixels high
+const load=(tag,o)=>new Promise((ok,no)=>document.head.append(Object.assign(document.createElement(tag),o,{onload:ok,onerror:()=>no(Error('3D library did not load'))})));
+let ready=null;
+const lib=()=>ready??=(window.CESIUM_BASE_URL=LIB,document.head.append(Object.assign(document.createElement('style'),{textContent:'.sat3d p button{float:none;margin:0 6px 6px 0}.sat3d .m{clear:both;position:relative}#pack .sat3d canvas,.sat3d canvas{width:100%!important;height:100%!important;max-width:none}.sat3d .cesium-widget-credits,.sat3d .cesium-widget-credits *{font-size:9px!important;line-height:1.3}'})),
+ Promise.all([load('link',{rel:'stylesheet',href:LIB+'Widgets/widgets.css'}),load('script',{src:LIB+'Cesium.js'})]).catch(e=>{ready=null;throw e}));
+const cache=new Map();
+const picture=u=>{if(!cache.has(u))cache.set(u,new Promise((ok,no)=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(m,0,0);ok(g.getImageData(0,0,256,256).data)};m.onerror=()=>{cache.delete(u);no(Error('height tile'))};m.src=u}));return cache.get(u)};
+const ground=e=>new C.CustomHeightmapTerrainProvider({width:65,height:65,tilingScheme:new C.WebMercatorTilingScheme(),
+ callback:(tx,ty,level)=>{const t=parent(tx,ty,level);return picture(`${DEM}${t.z}/${t.x}/${t.y}.png`).then(d=>heights(d,t,e),()=>new Float32Array(65*65))}});
+// feet above sea level to the stretched globe
+const at=(p,ft=p.alt)=>C.Cartesian3.fromDegrees(p.lon,p.lat,ft/3.281*ex);
+const step=(p,nm,deg)=>({lat:p.lat+nm/60*Math.cos(deg*Math.PI/180),lon:p.lon+nm/60*Math.sin(deg*Math.PI/180)/Math.cos(p.lat*Math.PI/180),alt:p.alt});
+const bearing=(p,q)=>Math.atan2((q.lon-p.lon)*Math.cos(p.lat*Math.PI/180),q.lat-p.lat);
+function paint(){const {route,track,P}=data,E=viewer.entities,col=s=>C.Color.fromCssColorString(s);E.removeAll();
+ const label=(p,text,title,ft,color='#fff',size=13)=>E.add({name:title,description:x(info(p)),position:at(p,ft),label:{text,font:`bold ${size}px sans-serif`,fillColor:col(color),outlineColor:C.Color.BLACK,outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,disableDepthTestDistance:Infinity}});
+ // the path at its height with a see-through curtain to the ground, red where the requested level is too low
  const parts=[];track.forEach((p,i)=>{const low=!!p.low,r=parts[parts.length-1];if(r&&r.low===low)r.pts.push(p);else parts.push({low,pts:i?[track[i-1],p]:[p]})});
- map.getSource('route').setData({type:'FeatureCollection',features:parts.map(r=>line(r.pts,r.low))});
- marks.forEach(m=>m.remove());marks=[];
- const add=(p,html,title,o={})=>{const el=document.createElement('div');el.innerHTML=html;el.style.cssText='color:#fff;font:700 12px sans-serif;text-shadow:0 0 3px #000,0 0 3px #000;text-align:center;white-space:nowrap';
-  marks.push(new maplibregl.Marker({element:el,...o}).setLngLat([p.lon,p.lat]).setPopup(new maplibregl.Popup().setHTML(`<div style="color:#111" dir="ltr">${x(title)}</div>`)).addTo(map))};
- P.forEach((p,i)=>{if(p.spd!=null&&i%2&&i<P.length-1)add(p,`<div style="font-size:26px;line-height:1;color:${p.spd>=30?'#ff6b6b':p.spd>=15?'#ffe066':'#7CFC9A'};transform:rotate(${p.dir+180}deg)">↑</div>${wt(p)}`,info(p),{offset:[0,-24]});
-  if(hz(p).length)add(p,`<div style="font-size:18px">${[p.ts&&'⚡',p.turb&&'≋',p.ice&&'❄',p.vis!=null&&p.vis<5000&&'🌫',p.rain>=.1&&'🌧'].filter(Boolean).join('')}</div>`,info(p),{offset:[0,14]})});
- [[P[0],route.A],[P[P.length-1],route.B]].forEach(([p,t])=>add(p,`<div style="background:#ff1493;border-radius:6px;padding:2px 6px">${x(t)}</div>`,info(p)))}
-window.satMap=async(box,d)=>{data=d;
+ for(const r of parts){if(r.pts.length<2)continue;const pos=r.pts.map(p=>at(p)),c=col(r.low?'#ff2d2d':'#ff1493');
+  E.add({name:'Flight path',description:r.low?'Your level is too low here':'Planned path',polyline:{positions:pos,width:5,material:c,arcType:C.ArcType.NONE},wall:{positions:pos,material:c.withAlpha(.25)}})}
+ const every=2*Math.ceil(P.length/18),span=track[track.length-1].s,arrow=Math.max(3,Math.min(15,span/18));
+ P.forEach((p,i)=>{
+  // wind arrows point where the wind blows to
+  if(p.spd!=null&&i%every===1&&i<P.length-1){const c=col(p.spd>=30?'#ff6b6b':p.spd>=15?'#ffe066':'#7CFC9A'),a=step(p,arrow/2,p.dir),b=step(p,arrow/2,p.dir+180);
+   E.add({name:'Wind '+wt(p),description:x(info(p)),polyline:{positions:[at(a,p.alt+400),at(b,p.alt+400)],width:14,arcType:C.ArcType.NONE,material:new C.PolylineArrowMaterialProperty(c)}});
+   label(p,wt(p),'Wind '+wt(p),p.alt+1100)}
+  // cloud layers: thicker means more cover
+  if(i%2===0)for(const [k,ft] of [['low',4000],['mid',12000],['high',26000]])if(p[k]>=40&&ft<Math.max(15000,p.alt+8000))
+   E.add({name:`Cloud ${p[k]}%`,description:x(info(p)),position:at(p,ft),ellipsoid:{radii:new C.Cartesian3(arrow*900,arrow*900,250*ex),material:C.Color.WHITE.withAlpha(.12+p[k]/400)}});
+  if(p.rain>=.1)E.add({name:'Rain',polyline:{positions:[at(p,4000),at(p,0)],width:3,material:new C.PolylineDashMaterialProperty({color:col('#2f9bff')})}});
+  if(p.ts)E.add({name:'Thunderstorm',description:x(info(p)),position:at(p,15000),cylinder:{length:30000/3.281*ex,topRadius:arrow*900,bottomRadius:arrow*400,material:C.Color.RED.withAlpha(.3)}});
+  const marks=[p.ts&&'⚡',p.turb&&'≋',p.ice&&'❄',p.vis!=null&&p.vis<5000&&'🌫'].filter(Boolean).join(' ');
+  if(marks)label(p,marks,hz(p).join(', '),p.alt-700,'#ffd43b',20)});
+ label(P[0],route.A,route.A,P[0].alt+2500,'#ff8ac6',16);label(P[P.length-1],route.B,route.B,P[P.length-1].alt+2500,'#ff8ac6',16);
+ viewer.scene.requestRender()}
+const stop=()=>{clearInterval(timer);timer=0};
+function whole(){stop();const {track}=data,ball=C.BoundingSphere.fromPoints(track.map(p=>at(p)));
+ // look along the route from behind the departure
+ viewer.camera.flyToBoundingSphere(ball,{duration:0,offset:new C.HeadingPitchRange(bearing(track[0],track[track.length-1]),-.6,ball.radius*2.4)});viewer.scene.requestRender()}
+// camera just behind and above the aircraft, looking forward
+function chase(p,q){if(!viewer)return;const h=bearing(p,q),back=step(p,12,h*180/Math.PI+180);
+ viewer.camera.setView({destination:at(back,p.alt+Math.max(5000,p.alt*.25)),orientation:{heading:h,pitch:-.27,roll:0}});viewer.scene.requestRender()}
+function fly(){if(timer)return stop();const T=data.track;let i=0;timer=setInterval(()=>{if(i>=T.length-1||!viewer.canvas.isConnected)return stop();chase(T[i],T[Math.min(i+8,T.length-1)]);i+=2},60)}
+window.satFly=(p,q)=>{stop();chase(p,q)};
+window.satMap=async(box,d)=>{data=d;stop();
  let wrap=box.querySelector('.sat3d');
  if(!wrap){wrap=document.createElement('div');wrap.className='sat3d';
-  wrap.innerHTML=`<h4>Real ground (satellite) / الأرض الحقيقية</h4><div class="m" style="height:460px;border-radius:8px;overflow:hidden;direction:ltr"></div><p><small>Two fingers move, zoom and tilt. The path is drawn on the ground; tap an arrow for height, time (Z) and weather. Ground height is stretched 2 times. Satellite picture from 2016-2017. / المسار مرسوم على الأرض، والصورة من 2016-2017</small></p><button type="button" style="float:none;min-height:40px">⬇ Open in Google Earth (KML) / ملف جوجل إيرث</button><p><small>Import the file in the Google Earth app or earth.google.com: it shows the path at its height with wind and hazards. A snapshot: it does not update.</small></p>`;
-  box.querySelector('.ctl').after(wrap);
-  wrap.querySelector('button').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([kml(data)],{type:'application/vnd.google-earth.kml+xml'}));a.download=`route_${data.route.A}_${data.route.B}.kml`.replace(/[^\w.-]+/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}
- try{await lib();
-  const lons=data.track.map(p=>p.lon),lats=data.track.map(p=>p.lat),bounds=[[Math.min(...lons),Math.min(...lats)],[Math.max(...lons),Math.max(...lats)]];
-  if(!map){const el=wrap.querySelector('.m'),dem={type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:12};
-   map=new maplibregl.Map({container:el,bounds,fitBoundsOptions:{padding:40},maxPitch:80,cooperativeGestures:true,attributionControl:{compact:false,customAttribution:CREDIT},
-    style:{version:8,sources:{img:{type:'raster',tiles:[IMG],tileSize:256,maxzoom:14},dem,shade:dem,route:{type:'geojson',data:line([],false)}},terrain:{source:'dem',exaggeration:2},
-     layers:[{id:'img',type:'raster',source:'img'},{id:'shade',type:'hillshade',source:'shade',paint:{'hillshade-exaggeration':.25}},{id:'route',type:'line',source:'route',layout:{'line-join':'round','line-cap':'round'},paint:{'line-width':4,'line-color':['case',['get','low'],'#ff2d2d','#ff1493']}}]}});
-   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}));
-   await new Promise(ok=>map.once('load',ok));map.easeTo({pitch:55,duration:0})}
-  else map.fitBounds(bounds,{padding:40,duration:0});
-  paint();
- }catch(e){wrap.querySelector('.m').textContent='Satellite map could not be shown: '+e.message}};
-// the fly-along slider of the 3D view moves this map too, looking forward along the track
-window.satFly=(p,q)=>{if(map)map.jumpTo({center:[p.lon,p.lat],zoom:9,pitch:65,bearing:Math.atan2((q.lon-p.lon)*Math.cos(p.lat*Math.PI/180),q.lat-p.lat)*180/Math.PI})};
+  wrap.innerHTML=`<h4>Real 3D: terrain, path and weather / المنظر الحقيقي ثلاثي الأبعاد</h4><p><button type="button" data-v="fly">▶ Fly the route / طيران</button> <button type="button" data-v="whole">Whole route / كامل المسار</button></p><div class="m" style="height:480px;border-radius:8px;overflow:hidden;direction:ltr;background:#000"></div><p><small>One finger turns, two fingers zoom and tilt. Tap the path or an arrow for height, time (Z) and weather. Heights of ground, path and cloud are stretched by the same amount. Satellite picture from 2016-2017; weather is the forecast, advisory only. / الطقس تنبؤ للاسترشاد فقط</small></p>`;
+  box.querySelector('.ctl').after(wrap);viewer=null;
+  wrap.querySelector('[data-v=fly]').onclick=()=>viewer&&fly();wrap.querySelector('[data-v=whole]').onclick=()=>viewer&&whole()}
+ try{await lib();C=window.Cesium;
+  // no Cesium ion service is used, so no ion logo
+  C.CreditDisplay.cesiumCredit=new C.Credit('CesiumJS');
+  const want=Math.max(...data.track.map(p=>p.alt))<15000?3:1.5;
+  if(!viewer){ex=want;const el=wrap.querySelector('.m');el.textContent='';
+   viewer=new C.Viewer(el,{baseLayer:new C.ImageryLayer(new C.UrlTemplateImageryProvider({url:IMG,maximumLevel:14,credit:new C.Credit(CREDIT,true)})),terrainProvider:ground(ex),
+    baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,requestRenderMode:true});
+   viewer.scene.globe.depthTestAgainstTerrain=true}
+  else if(want!==ex){ex=want;viewer.terrainProvider=ground(ex)}
+  paint();whole();
+ }catch(e){viewer=null;wrap.querySelector('.m').textContent='3D view could not be shown on this device: '+e.message}};
 })();

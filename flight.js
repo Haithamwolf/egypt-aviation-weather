@@ -33,11 +33,20 @@ return {dir:deg(Math.atan2(u,w)),spd:Math.hypot(u,w),t:mix(v('temperature',lo[0]
 function corridor(G){const n=Math.min(32,Math.max(6,Math.round(G.nm/12))),W=Math.min(10,Math.max(4,G.nm*0.035));
 return [...Array(n+1)].map((_,i)=>{const p=G.at(i/n);if(!i||i===n)return [p];const c=rad(course(G.at((i-1)/n),G.at((i+1)/n))+90);
 return [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(k=>[p[0]+k*W*Math.cos(c)/60,p[1]+k*W*Math.sin(c)/60/Math.cos(rad(p[0]))])})}
-function lowRoute(rows,elev,maxFt,wx){const off=(i,j)=>rows[i].length>1?j-6:0;let cur=[{c:0,path:[0]}];
-for(let i=1;i<rows.length;i++)cur=rows[i].map((p,j)=>{const e=elev[i][j],w=1+e/3000+(e+500>maxFt?25:0)+(wx?wx[i][j]:0);let b=null;
-cur.forEach((q,h)=>{if(!q||Math.abs(off(i,j)-off(i-1,h))>2)return;const c=q.c+gc(rows[i-1][h],p).nm*w;if(!b||c<b.c)b={c,path:[...q.path,j]}});return b});
-const js=cur[0].path,o=js.map((j,i)=>off(i,j));
-return {pts:js.map((j,i)=>rows[i][j]),turns:js.map((_,i)=>i).filter(i=>!i||i===js.length-1||o[i]-o[i-1]!==o[i+1]-o[i])}}
+// Fewest straight legs that are still low and clear: a turn has to pay for itself (turn fee), so small ground
+// differences no longer make the line zigzag. Row i of `rows` crosses the corridor; legs may join any two rows.
+function lowRoute(rows,elev,maxFt,wx){const n=rows.length-1,mid=i=>rows[i].length>1?6:0,D=gc(rows[0][0],rows[n][0]).nm,fee=Math.max(10,D*.06);
+const best=rows.map(r=>r.map(()=>null));best[0][0]={c:0};
+for(let k=1;k<=n;k++)for(let l=0;l<rows[k].length;l++)for(let i=0;i<k;i++)for(let j=0;j<rows[i].length;j++){const from=best[i][j],o1=j-mid(i),o2=l-mid(k);
+if(!from||Math.abs(o2-o1)>2*(k-i))continue;const d=gc(rows[i][j],rows[k][l]).nm/(k-i);let c=from.c+fee;
+for(let m=i+1;m<=k&&(!best[k][l]||c<best[k][l].c);m++){const x=mid(m)+o1+(o2-o1)*(m-i)/(k-i),a=Math.floor(x),z=Math.ceil(x),e=Math.max(elev[m][a],elev[m][z]);
+c+=d*(1+e/3000+(e+500>maxFt?25:0)+(wx?Math.max(wx[m][a],wx[m][z]):0))}
+if(!best[k][l]||c<best[k][l].c)best[k][l]={c,i,j}}
+const turns=[n],pts=[rows[n][0]];
+for(let k=n,l=0;k;){const {i,j}=best[k][l],o1=j-mid(i),o2=l-mid(k);
+for(let m=k-1;m>=i;m--){const x=mid(m)+o1+(o2-o1)*(m-i)/(k-i),a=Math.floor(x),p=rows[m][a],q=rows[m][Math.ceil(x)];pts.unshift([p[0]+(q[0]-p[0])*(x-a),p[1]+(q[1]-p[1])*(x-a)])}
+turns.unshift(i);k=i;l=j}
+return {pts,turns}}
 function along(line,m){const d=[0];for(let i=1;i<line.length;i++)d.push(d[i-1]+gc(line[i-1],line[i]).nm);const nm=d[d.length-1];
 return [...Array(m)].map((_,i)=>{const x=nm*i/(m-1);let k=1;while(k<d.length-1&&d[k]<x)k++;const f=(x-d[k-1])/(d[k]-d[k-1]||1),a=line[k-1],b=line[k];
 return {p:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],x}})}
@@ -106,8 +115,8 @@ function levelCuts(mine,other,total,gap=80){const b=[0];for(const x of [...mine]
 for(const x of other)if(total-x>=gap&&b.every(y=>Math.abs(x-y)>=gap))b.push(x);return b.sort((a,c)=>a-c)}
 const legXs=(cuts,n,total)=>[...cuts,total,...[...Array(n-1)].map((_,k)=>total*(k+1)/n).filter(x=>[...cuts,total].every(c=>Math.abs(c-x)>5))].sort((a,c)=>a-c);
 const flAt=(segs,x)=>(segs.find(s=>x<s.x1)||segs[segs.length-1]).fl;
-// cost = minutes (with penalties) of flying part s at level f; a level change costs one more minute.
-function planLevels(segs,cost){let prev=null;return segs.map(s=>{let fl=s.fl;if(fl==null){let best=Infinity;fl=s.cands[0];for(const f of s.cands){const c=cost(f,s)+(prev!=null&&f!==prev?1:0);if(c<best){best=c;fl=f}}}prev=fl;return {...s,fl}})}
+// cost = minutes (with penalties) of flying part s at level f; a level change must save more than three minutes.
+function planLevels(segs,cost){let prev=null;return segs.map(s=>{let fl=s.fl;if(fl==null){let best=Infinity;fl=s.cands[0];for(const f of s.cands){const c=cost(f,s)+(prev!=null&&f!==prev?3:0);if(c<best){best=c;fl=f}}}prev=fl;return {...s,fl}})}
 function vfrLevels(mc,floor,ceil,heli){const all=heli?[500,1000,1500,2000,2500,3000]:[1500,2500];for(let f=mc<180?3500:4500;f<=14500;f+=2000)all.push(f);return all.filter(f=>f>=floor&&f<=ceil).slice(0,heli?5:4).map(f=>f/100)}
 const vfrState=(vis,base)=>vis==null?null:vis<5000||(base!=null&&base<1500)?['Below VFR','#ff5a50']:vis<8000||(base!=null&&base<2500)?['Marginal','#ffe14d']:['VFR','#3ecf6a'];
 function fuel(burn,trip,alt,vfr,heli){const res=heli?(vfr?20:30):(vfr?30:45),kg=m=>Math.round(burn*m/60),r={taxi:kg(5),trip:kg(trip),cont:kg(trip*0.05),alt:kg(alt),res:kg(res),resMin:res};r.total=r.taxi+r.trip+r.cont+r.alt+r.res;return r}
