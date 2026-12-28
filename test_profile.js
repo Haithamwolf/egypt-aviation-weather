@@ -1,4 +1,5 @@
-const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty}=require('./profile.js');
+const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty,pfRuns}=require('./profile.js');
+assert.deepStrictEqual(pfRuns([[0,'a'],[1,'a'],[2,'b'],[4,'b']]),[['00Z to 01Z','a'],['02Z','b'],['04Z','b']]);
 assert.deepStrictEqual(pfDates('2026-12-20','2026-12-30','2026-12-28'),['2026-12-28','2026-12-29','2026-12-30']);
 assert.strictEqual(pfDates('2027-01-01','2027-03-01','2026-12-28').at(-1),'2027-01-12');
 assert.strictEqual(pfDates('2027-02-01','2027-02-02','2026-12-28').length,0);
