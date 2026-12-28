@@ -29,4 +29,10 @@ fieldset label:has(input[type=radio]){border-color:var(--line)!important;backgro
 fieldset label:has(:checked){border-color:var(--cy)!important;background:#0b3d63}
 #gobtn{background:linear-gradient(135deg,#3fd2ff,#1e8fe0);color:#04101f;border:0;border-radius:14px;min-height:54px;font-weight:800;margin-top:8px;box-shadow:0 8px 24px #1e8fe055}
 #pack{color:#14243d;border-radius:14px}#pack th{color:#fff}#pack td,#pack th{border:1px solid #ccd}#pack h3{border-color:#1558b0}#pack small{color:#4a5872}#pack pre{background:#f3f5f8;color:#14243d}#pack button{background:#fff;color:#1558b0;border-color:#1558b0}#pack details,#out details{background:#eef1f6;color:#18233d;box-shadow:none}
+/* day: sun.js adds .day between sunrise and sunset */
+html.day{color-scheme:light;--bg:#eef2f8;--card:#fff;--card2:#e6edf7;--line:#c3d0e3;--ink:#0d1b30;--mute:#4a5d7a;--cy:#0a5cab;--mg:#c2187a}
+.day body{background:linear-gradient(180deg,#cfe3fa,var(--bg) 420px) no-repeat}
+.day input,.day select,.day textarea{background:#fff}.day pre{background:#f3f5f8;color:#14243d}
+.day .box{background:var(--card)!important}.day .box,.day details{box-shadow:0 2px 8px #1b2c4a1f}.day fieldset label:has(:checked){background:#cfe6ff}
+.day #satbox,.day #fly3d{background:var(--card)}.day #satbox,.day #satbox h3,.day #satbox small,.day #fly3d,.day #fly3d h3,.day #fly3d h4,.day #fly3d label,.day #fly3d p,.day #fly3d li,.day #fly3d small{color:var(--ink)!important}
 }

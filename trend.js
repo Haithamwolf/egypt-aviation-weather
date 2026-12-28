@@ -50,7 +50,7 @@ const official=async()=>{reports??=await fetch('metar.txt',{cache:'no-store'}).t
  const code=sel.value,pick=k=>(reports.match(new RegExp(`^${k} ${code} \\d{6}Z.*(?:\\n[ \\t]+.*)*`,'m'))||[''])[0],
   mark=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/(^|\s)(CAVOK|\d{4}|FG|BR|HZ|DU|SA)(?=\s|$)/g,'$1<mark>$2</mark>');
  const m=pick('METAR'),t=pick('TAF');
- rep.innerHTML=`<p><b>${ar()?'الرؤية من التقارير الرسمية':'Visibility from official reports'} (${code})</b></p>`+(m||t?`<pre style="white-space:pre-wrap;background:#0b1f3a;border-radius:8px;padding:8px;font-size:13px">${mark([m,t].filter(Boolean).join('\n'))}</pre><small>${ar()?'أول رقمين بعد اسم المطار هما اليوم ثم الوقت (UTC). الرؤية بالأمتار، وCAVOK تعني 10 كم أو أكثر.':'The digits after the airport code are day and time (UTC). Visibility is in metres; CAVOK means 10 km or more.'}</small>`:`<p>${ar()?'لا يوجد تقرير لهذا المطار.':'No report for this airport.'}</p>`)};
+ rep.innerHTML=`<p><b>${ar()?'الرؤية من التقارير الرسمية':'Visibility from official reports'} (${code})</b></p>`+(m||t?`<pre style="white-space:pre-wrap;background:var(--card2,#0b1f3a);border-radius:8px;padding:8px;font-size:13px">${mark([m,t].filter(Boolean).join('\n'))}</pre><small>${ar()?'أول رقمين بعد اسم المطار هما اليوم ثم الوقت (UTC). الرؤية بالأمتار، وCAVOK تعني 10 كم أو أكثر.':'The digits after the airport code are day and time (UTC). Visibility is in metres; CAVOK means 10 km or more.'}</small>`:`<p>${ar()?'لا يوجد تقرير لهذا المطار.':'No report for this airport.'}</p>`)};
 sel.onchange=()=>{load();official()};
 document.getElementById('lang').addEventListener('click',()=>setTimeout(()=>{if(built!==lang){labels();if(D)draw();official()}},0));
 labels();load();official()})();
