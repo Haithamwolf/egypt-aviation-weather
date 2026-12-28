@@ -1,4 +1,4 @@
-const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty,pfRuns,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed,pfRwy,pfRwyRuns}=require('./profile.js');
+const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty,pfRuns,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed,pfRwy,pfShortWind,pfRwyCell}=require('./profile.js');
 assert.deepStrictEqual(pfRuns([[0,'a'],[1,'a'],[2,'b'],[4,'b']]),[['00:00 to 01:00 LT','a'],['02:00 LT','b'],['04:00 LT','b']]);
 assert.deepStrictEqual(pfDates('2026-12-20','2026-12-30','2026-12-28'),['2026-12-28','2026-12-29','2026-12-30']);
 assert.strictEqual(pfDates('2027-01-01','2027-03-01','2026-12-28').at(-1),'2027-01-12');
@@ -23,7 +23,8 @@ assert.deepStrictEqual(pfByRed(['rain','HECA TAF reports TSRA (21:00 LT)','visib
 assert.deepStrictEqual(pfRwy('05/23, 16/34',[],5),[['05','23',55],['16','34',165]]);
 assert.deepStrictEqual(pfRwy('23/05',[['05','23',54]]),[['23','05',234]]);
 assert.strictEqual(pfRwy('05/22'),null);assert.strictEqual(pfRwy('5-23'),null);assert.deepStrictEqual(pfRwy(''),[]);
-assert.deepStrictEqual(pfRwyRuns([{hour:6,n:'05',head:8,x:3,side:'L'},{hour:7,n:'05',head:12,x:6,side:'L',gx:9},{hour:8,n:null}]),[['06:00 to 07:00 LT','RWY 05','8 to 12 kt','3 to 6 kt from left (gust 9)'],['08:00 LT','any (light or variable wind)','—','—']]);
+assert.strictEqual(pfShortWind(70,25,36),'070/25G36');assert.strictEqual(pfShortWind(null,2,null),'VRB/2');
+assert.strictEqual(pfRwyCell({n:'23R',head:19,x:16,side:'R',gx:24}),'<b>23R</b><br><small>H19 X16R g24</small>');assert.strictEqual(pfRwyCell({n:null}),'any');
 assert.strictEqual(pfKm(5500),'5.5 km');
 assert.deepStrictEqual([pfGusty(10,26),pfGusty(25,31),pfGusty(15,20),pfGusty(5,null)],[true,true,false,false]);
 console.log('profile ok');
