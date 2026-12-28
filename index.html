@@ -12,7 +12,7 @@ table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;borde
 <button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><p style="clear:both;margin:0;padding-top:8px"><a class="cta" href="flight.html" style="display:block;text-align:center;border:1px solid #9cf;border-radius:8px;padding:12px">✈ Flight folder, full briefing / ملف الرحلة</a></p><h2 id="h"></h2><p id="by"></p><div id="tiles"></div><div id="days" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" style="display:none" title="Windy map"></iframe>
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="om.js?a4bace48"></script><script src="wxviz.js?cc6f8b10"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="om.js?a4bace48"></script><script src="wxviz.js?79cc9e49"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 let MAP,MARKS;
 function drawMap(lang,points){const box=document.getElementById('mapbox');if(!box||typeof L=='undefined')return;
@@ -102,7 +102,7 @@ function fresh(ddhhmm,now=new Date()){if(!ddhhmm)return false;const d=new Date(n
 const C=[['HESX',34,[12.5,6.5,4.3,2.2,1.4,4,4.6,2.6,3.5,9.1,12,11],11,0.1],['HEBA',15.7,[5.2,3.7,4.1,4.4,3.3,.6,1.3,.5,3.1,2.3,2.6,2.8],4,2.1],['HECA',15.3,[20.3,9.4,6.7,3.9,3.8,4.2,7.3,1.8,5.3,9.8,16.5,19.9],4,1.8],['HEAT',7.3,[1.9,.4,.4,1.8,2.2,.7,0,.2,.2,.5,1.2,2.8],4,2.4],['HESN',6.3,[.1,.5,2.4,3,1.3,2.1,.7,3.7,.5,.1,.7,0],3,3.8],['HEAL',5,[4.3,1.5,4.2,1.6,7.5,.6,1.6,0,0,.9,2.1,.8],4,7.8],['HEBL',4.7,[0,.8,2.1,3.9,1.4,.6,3.7,3.7,1.1,0,1,.3],3,4.5],['HEPS',3.7,[1.3,1,.3,.2,.4,0,.1,0,.2,0,.9,1.3],4,.4],['HEMM',3.3,[.1,.5,1.1,1.1,1.9,1.2,.4,0,.4,.3,1,1.4],4,2.5],['HELX',3.3,[2.3,1.5,2.7,3.8,1.9,1.6,0,.2,.3,.1,1.1,.4],3,2.3],['HEMA',2.3,[.4,0,.4,.8,2,1.1,.1,.4,.3,.1,.8,.1],4,2.1],['HEGN',1.3,[.2,.6,1.6,3,3.1,1.7,0,.2,1.7,0,.7,.1],4,3.1],['HESH',1.3,[.1,.7,1.3,1.6,3.9,.7,.1,.3,.9,0,.1,.1],4,3.3],['HESG',1.3,[.6,.2,1.1,2.1,1,1.3,0,0,0,0,0,.7],3,1.8],['HEAR',1,[2.9,1,2.6,.9,2.7,1.7,0,0,0,0,1.3,1.4],4,1.6]];
 const M={en:'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),ar:'يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر'.split(' ')};
 const S={en:{by:'Created and monitored by Colonel Pilot Haitham Adel (عقيد طيار هيثم عادل). Personal initiative, not an official body.',sum:'Summary now',season:'This season',full:'Full study: Egypt aviation weather',
- sec:[['Fog and mist','The main winter risk, mostly near sunrise. In the 2023–2025 reports Sphinx, Alexandria and Cairo had the most low-visibility days. Cairo and Sphinx are worst from November to January, roughly 06:00–09:00.'],
+ sec:[['Fog and mist','The main winter risk, mostly near sunrise. In the 2023–2025 reports Sphinx, Alexandria and Cairo had the most low-visibility days. Cairo and Sphinx are worst from November to January, roughly 06:00–09:00 local time (LT).'],
  ['Dust and khamsin','Mostly March to May, when lows moving east across the desert raise hot, dusty winds. Dust reports peak in April and May at most airports.'],
  ['Wind','Strong winds (over 25 kt) are uncommon in the reports, and show up most on the Red Sea (Marsa Alam, Hurghada) from spring to summer. Crosswind depends on the runway and is not analysed here.'],
  ['Pressure patterns','Winter: Mediterranean lows bring wind and rain to the north coast. Spring: khamsin lows bring dust and heat. Autumn: the Red Sea trough can trigger thunderstorms and floods. Summer: steady northerlies between high pressure to the northwest and low pressure to the east.'],
@@ -137,8 +137,8 @@ const cbEst=(low,t,d)=>{let b=null;(low||[]).forEach((c,i)=>{if(c>=25&&t[i]!=nul
 const cbText=(b,l)=>b===undefined?'–':b==null?RC[l].none:`<span dir="ltr">${b} ft</span>`;
 const hazards=(o,l)=>{const H=RC[l].h,k=[o.ts&&'ts',o.v!=null&&o.v<5000&&'vis',o.fog&&'fog',o.g>25&&'wind',o.du>=250&&'du',o.rain>=10&&'rain',o.cb!=null&&o.cb<1500&&'cb',o.tx>=40&&'heat'].filter(Boolean);
  return `<p><b>⚠ ${RC[l].hz}:</b> ${k.length?'':RC[l].nohz}</p>${k.length?'<ul>'+k.map(x=>`<li>${H[x]}</li>`).join('')+'</ul>':''}`};
-const WN={en:{h:'Heat 40°C or more',t:'Thunderstorm',v:'Visibility under 5 km',x:'Visibility under 3 km',y:'Visibility under 1 km',g:'Gusts over 25 kt',f:'Fog risk',d:'Heavy dust',s:'Low-level wind shear risk',a:'Hail',i:'Freezing rain or snow',w:'Rain',r:'Heavy rain',c:'Low cloud under 1,500 ft',head:'Days that affect flying, next 10 days: time and reason',day:'Day',time:'Time (Cairo)',why:'Why',none:'No day affected in the model forecast.',ap:'airfields',note:'Model forecast. Less reliable after about 5 days; dust covers 5 days only. Not included: turbulence and icing at height, crosswind, NOTAMs.'},
- ar:{h:'حرارة 40 درجة أو أكثر',t:'عواصف رعدية',v:'رؤية أقل من 5 كم',x:'رؤية أقل من 3 كم',y:'رؤية أقل من 1 كم',g:'هبات فوق 25 عقدة',f:'خطر شبورة',d:'أتربة كثيفة',s:'خطر قص الرياح المنخفض',a:'برد',i:'أمطار متجمدة أو ثلوج',w:'أمطار',r:'أمطار غزيرة',c:'سحب منخفضة تحت 1500 قدم',head:'الأيام المؤثرة على الطيران خلال 10 أيام: الوقت والسبب',day:'اليوم',time:'الوقت (القاهرة)',why:'السبب',none:'لا توجد أيام متأثرة في توقعات النموذج.',ap:'مطار',note:'توقعات نموذج، وتقل دقتها بعد حوالي 5 أيام؛ والأتربة لمدة 5 أيام فقط. غير محسوب: المطبات والتجمد في الأجواء العليا والرياح العرضية وNOTAM.'}};
+const WN={en:{h:'Heat 40°C or more',t:'Thunderstorm',v:'Visibility under 5 km',x:'Visibility under 3 km',y:'Visibility under 1 km',g:'Gusts over 25 kt',f:'Fog risk',d:'Heavy dust',s:'Low-level wind shear risk',a:'Hail',i:'Freezing rain or snow',w:'Rain',r:'Heavy rain',c:'Low cloud under 1,500 ft',head:'Days that affect flying, next 10 days: time and reason',day:'Day',time:'Time (Cairo local, LT)',why:'Why',none:'No day affected in the model forecast.',ap:'airfields',note:'Model forecast. Less reliable after about 5 days; dust covers 5 days only. Not included: turbulence and icing at height, crosswind, NOTAMs.'},
+ ar:{h:'حرارة 40 درجة أو أكثر',t:'عواصف رعدية',v:'رؤية أقل من 5 كم',x:'رؤية أقل من 3 كم',y:'رؤية أقل من 1 كم',g:'هبات فوق 25 عقدة',f:'خطر شبورة',d:'أتربة كثيفة',s:'خطر قص الرياح المنخفض',a:'برد',i:'أمطار متجمدة أو ثلوج',w:'أمطار',r:'أمطار غزيرة',c:'سحب منخفضة تحت 1500 قدم',head:'الأيام المؤثرة على الطيران خلال 10 أيام: الوقت والسبب',day:'اليوم',time:'الوقت (المحلي للقاهرة LT)',why:'السبب',none:'لا توجد أيام متأثرة في توقعات النموذج.',ap:'مطار',note:'توقعات نموذج، وتقل دقتها بعد حوالي 5 أيام؛ والأتربة لمدة 5 أيام فقط. غير محسوب: المطبات والتجمد في الأجواء العليا والرياح العرضية وNOTAM.'}};
 const hh=n=>String(n).padStart(2,'0');
 const span=hs=>{const o=[];for(const h of [...new Set(hs)].sort((a,b)=>a-b)){const l=o[o.length-1];if(l&&h==l[1])l[1]=h+1;else o.push([h,h+1])}return o.map(r=>hh(r[0])+'-'+hh(r[1])).join(',')};
 const unspan=s=>s.split(',').flatMap(r=>{const [a,b]=r.split('-').map(Number);return [...Array(b-a)].map((_,i)=>a+i)});
@@ -201,7 +201,7 @@ const $=i=>document.getElementById(i);
 function windy(layer){$('map').style.display='';$('map').src='https://embed.windy.com/embed2.html?lat=27&lon=31&zoom=5&level=surface&overlay='+layer+'&metricWind=kt&metricTemp=%C2%B0C'}
 function render(){const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
  $('lang').textContent=lang=='en'?'العربية':'English';$('h').textContent=t.h;$('note').textContent=t.note;$('mapt').textContent=t.mapt;
- $('upd').textContent=stamp?t.upd+': '+stamp.toLocaleString(lang=='ar'?'ar-EG':'en-GB',{timeZone:'Africa/Cairo'}):'';
+ $('upd').textContent=stamp?t.upd+': '+stamp.toLocaleString(lang=='ar'?'ar-EG':'en-GB',{timeZone:'Africa/Cairo'})+' LT':'';
  const open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
  const levels=[],tiles=[];train=[];
  const W10=A.map((a,i)=>{const h=F&&F[i]?.hourly;if(h&&DD?.[i]?.hourly){const x=DD[i].hourly,m=new Map(x.time.map((t,k)=>[t,x.dust[k]]));h.dust=h.time.map(t=>m.get(t))}return h?.precipitation?windowsOf(h,Math.max(h.time.findIndex(t=>t>=F[i].current.time),0)):null});
@@ -234,7 +234,7 @@ dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب
   const H=f?.hourly,n0=H?Math.max(H.time.findIndex(t=>t>=f.current.time),0):0,mw=k=>H?.wind_direction_10m?[H.wind_direction_10m[k],H.wind_speed_10m[k],H.wind_gusts_10m[k]]:null;
   let pk=n0;if(H?.wind_speed_10m)for(let k=n0;k<n0+24;k++)if(H.wind_speed_10m[k]>H.wind_speed_10m[pk])pk=k;
   const mNow=windOf(obs),taf=ok?(o.t.match(/^TAF[\s\S]*/m)||[''])[0]:'';
-  const rw=[[lang=='ar'?(mNow?'الآن (ميتار)':'الآن (نموذج)'):(mNow?'Now (METAR)':'Now (model)'),mNow||mw(n0)],[lang=='ar'?'تاف (الأساس)':'TAF base',windOf(taf)],[`${lang=='ar'?'أقوى رياح ٢٤ ساعة':'24 h peak'} ${H?.time[pk]?.slice(11,16)||''}`,mw(pk)]];
+  const rw=[[lang=='ar'?(mNow?'الآن (ميتار)':'الآن (نموذج)'):(mNow?'Now (METAR)':'Now (model)'),mNow||mw(n0)],[lang=='ar'?'تاف (الأساس)':'TAF base',windOf(taf)],[`${lang=='ar'?'أقوى رياح ٢٤ ساعة':'24 h peak'} ${H?.time[pk]?.slice(11,16)||''} LT`,mw(pk)]];
   const to=takeoff(a[0],(rw.find(r=>r[1])||[])[1]);
   const ar=lang=='ar';
   tiles[i]=`<a style="background:${col?col[3]:'#bbb'}" href="#${a[0]}" onclick="const d=document.getElementById('${a[0]}');d.open=true;d.scrollIntoView();return false"><b>${a[ar?2:1]}</b> <small style="display:inline">${a[0]}</small><small>${seen?(ar?'الآن':'NOW'):(ar?'توقعات فقط':'FORECAST ONLY')}</small><big>${cn(col)}</big><small>${ar?'خلال ٢٤ ساعة':'NEXT 24 H'}</small>${chip(nx)}${warn?' ⚠':''}${to?`<small>✈ ${RL[lang].to} ${to.map(x=>x.n).join('/')}</small>`:''}</a>`;
@@ -255,10 +255,10 @@ async function load(){
 $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
 render();load();setInterval(load,9e5);
 </script><script src="flightx.js?587a388b"></script><script src="home.js?e59eee8d"></script><script src="sat.js?352659bd"></script>
-<script src="trend.js?61e4e5ca"></script>
+<script src="trend.js?f747ad7b"></script>
 <script src="ask.js?2a379230"></script>
 <script src="health.js?c9eeff11"></script>
-<script src="isobar.js?afb95360"></script><script src="nview.js?eafe614e"></script><script src="notamsum.js?0fa15523"></script>
+<script src="isobar.js?5e159f8f"></script><script src="nview.js?eafe614e"></script><script src="notamsum.js?0fa15523"></script>
 <script data-goatcounter="https://egyptweather.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <style>@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}button,.leaflet-container,#mapbox{display:none!important}details,table,svg{break-inside:avoid}}</style>
 </html>

@@ -38,7 +38,7 @@ async function load(){if(data&&Date.now()-got<3*36e5)return draw();msg.textConte
  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p=>p[0])}&longitude=${pts.map(p=>p[1])}&hourly=pressure_msl&forecast_days=3&timezone=GMT`);
   if(!r.ok)throw 0;const d=await r.json();if(d.length!=pts.length||!d[0].hourly?.pressure_msl)throw 0;data=d;got=Date.now();
   const t=d[0].hourly.time.map(s=>new Date(s+'Z')),n=Math.max(t.findIndex(x=>x>=Date.now()-18e5),0);
-  sel.innerHTML=[0,6,12,18,24,36,48].filter(k=>n+k<t.length).map(k=>`<option value="${n+k}">${k?'+'+k+' h':'Now / الآن'} · ${t[n+k].toLocaleString('en-GB',{timeZone:'Africa/Cairo',weekday:'short',hour:'2-digit',minute:'2-digit'})}</option>`).join('');
+  sel.innerHTML=[0,6,12,18,24,36,48].filter(k=>n+k<t.length).map(k=>`<option value="${n+k}">${k?'+'+k+' h':'Now / الآن'} · ${t[n+k].toLocaleString('en-GB',{timeZone:'Africa/Cairo',weekday:'short',hour:'2-digit',minute:'2-digit'})} LT</option>`).join('');
   draw()}catch(e){msg.textContent='Pressure chart could not be loaded. Close and open again later. / تعذر تحميل خريطة الضغط'}}
 // open like the other charts; data is asked for only when the chart scrolls into view (it is 156 points)
 let busy=false;

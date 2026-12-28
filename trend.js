@@ -10,7 +10,7 @@ const H=PANELS.length*(PH+GAP)+40,cache={};let D=null,built=null,at=-1;
 const ar=()=>lang==='ar',day=t=>new Date(t+':00Z').toLocaleDateString(ar()?'ar-EG':'en-GB',{weekday:'short',day:'numeric',month:'numeric',timeZone:'UTC'}),
 x=i=>i/(D.time.length-1)*(W-12)+6,fmt=v=>v==null?'–':String(Math.round(v*10)/10);
 const readout=i=>{at=i;const o=D.time[i];
- now.innerHTML=`<b>${day(o)} <span dir="ltr">${o.slice(11,16)}</span></b><br>`+PANELS.map(([en,a,u,S])=>`${ar()?a:en}: <b dir="ltr">${S.map(([f])=>fmt(D[f][i])).join(' / ')} ${u}</b>`).join(' · ')+` · ${ar()?'اتجاه الرياح':'wind from'} <b dir="ltr">${D.wind_direction_10m[i]??'–'}°</b>`;
+ now.innerHTML=`<b>${day(o)} <span dir="ltr">${o.slice(11,16)} LT</span></b><br>`+PANELS.map(([en,a,u,S])=>`${ar()?a:en}: <b dir="ltr">${S.map(([f])=>fmt(D[f][i])).join(' / ')} ${u}</b>`).join(' · ')+` · ${ar()?'اتجاه الرياح':'wind from'} <b dir="ltr">${D.wind_direction_10m[i]??'–'}°</b>`;
  const c=svg.querySelector('.cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.style.display=''};
 function draw(){const n=D.time.length;let body='',axis='';
  D.time.forEach((t,i)=>{const hr=+t.slice(11,13);if(hr%6)return;
@@ -34,7 +34,7 @@ function draw(){const n=D.time.length;let body='',axis='';
  svg.innerHTML=body+`<line class="cur" y1="14" y2="${H-36}" stroke="currentColor" stroke-width="1.5" style="display:none"/>`;
  const t=new Date(Date.now()+new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',timeZoneName:'shortOffset'}).formatToParts().find(p=>p.type==='timeZoneName').value.slice(3)*36e5).toISOString().slice(0,13);
  readout(at<0?Math.max(0,D.time.findIndex(v=>v.startsWith(t))):Math.min(at,n-1))}
-const labels=()=>{h.textContent=ar()?'رسم بياني لتوقعات 10 أيام':'10-day forecast graphs';
+const labels=()=>{h.textContent=ar()?'رسم بياني لتوقعات 10 أيام (بالتوقيت المحلي للقاهرة LT)':'10-day forecast graphs (times: Cairo local, LT)';
  note.textContent=ar()?'اسحب يمينًا ويسارًا للأيام التالية، واضغط على أي ساعة لقراءة القيم. التوقيت المحلي للقاهرة. الخط الأصفر المتقطع حد التنبيه. من نموذج تنبؤ (Open-Meteo) وتقل دقته بعد حوالي 5 أيام.':'Swipe sideways for later days; tap or point at any hour to read the values. Cairo local time. Dashed yellow lines are caution limits. Forecast model (Open-Meteo), less reliable after about 5 days.';
  const v=sel.value||'HECA';sel.innerHTML=A.map(a=>`<option value="${a[0]}">${a[0]} · ${ar()?a[2]:a[1]}</option>`).join('');sel.value=v;built=lang};
 async function load(){const a=A.find(q=>q[0]===sel.value),code=a[0];at=-1;
