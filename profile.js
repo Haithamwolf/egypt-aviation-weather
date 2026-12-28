@@ -48,7 +48,9 @@ $('psave').onclick=async()=>{await ready;const v=$('ph').value.trim();
  if(!home||v!==home.id){const c=code(v),a=DB.ap[c];if(!a||isPin(c))return $('pmsg').textContent='Choose a 4-letter airport from the list, or use the map.';home={id:c,p:[a[3],a[4]]}}
  Object.assign(P,{name:$('pn').value.trim(),ac:$('pac').value,home,burn:+$('pbn').value||typical(),maxw:+$('pw').value||0,minv:Math.round((+$('pv').value||0)*PFVU[$('pvu').value]),vu:$('pvu').value});
  $('pmsg').textContent=keep()?'Profile saved / تم الحفظ':'This browser does not allow saving.';draw();run()};
-const drawPts=()=>$('rpts').textContent=pts.map((x,i)=>`${i+1}. ${x.id}`).join(' → ')||'no points yet';
+// each point gets a box for the pilot's own name; the id stays for the maths
+const drawPts=()=>{if(!pts.length){$('rpts').textContent='no points yet';return}
+ $('rpts').replaceChildren(...pts.map((x,i)=>{const l=document.createElement('label'),n=document.createElement('input');l.textContent=`${i+1}. ${x.id} · name / الاسم `;n.className='rpname';n.value=x.nm||'';n.maxLength=40;n.oninput=()=>x.nm=n.value.trim();l.append(n);return l}))};
 const add=x=>{pts.push({id:x.id||label(x.p),p:x.p,ap:x.kind==='airport'});$('rp').value='';drawPts()};
 $('radd').onclick=async()=>{await ready;const t=$('rp').value.trim();if(!t)return;let kml={};try{kml=JSON.parse(localStorage.getItem('mywp'))||{}}catch(_){}
  const x=parsePoint(t,DB,kml,pts.length?pts[pts.length-1].p:home?home.p:[30.1,31.4]);
@@ -63,7 +65,7 @@ $('rsave').onclick=()=>{const lv=+$('rl').value,u=$('ru').value,ok=u==='F'?lv>=1
  $('rmsg').textContent=keep()?'Saved. Add another, or open it above.':'This browser does not allow saving.';pts=[];$('rn').value='';drawPts();draw();run()};
 const lvTxt=f=>f.u==='F'?'FL'+pad(f.lv):`${(+f.lv).toLocaleString('en-GB')} ft ${f.u==='M'?'MSL':'AGL'}`;
 function draw(){const today=iso(Date.now());$('pmine').replaceChildren(...P.flights.map((f,k)=>{const d=document.createElement('details');
- d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)} · ${f.t}${f.z==='Z'?'Z':' Cairo LT'}</summary><p dir="ltr">${esc([P.home.id,...f.pts.map(x=>x.id),P.home.id].join(' → '))}</p>
+ d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)} · ${f.t}${f.z==='Z'?'Z':' Cairo LT'}</summary><p dir="ltr">${esc([P.home.id,...f.pts.map(x=>x.nm?`${x.nm} (${x.id})`:x.id),P.home.id].join(' → '))}</p>
 <label>From date / من<input type="date" value="${today}"></label><label>To date / إلى<input type="date" value="${iso(Date.now()+6*864e5)}"></label><button type="button">Full brief / التقرير</button> <button type="button">Delete</button><div style="clear:both"></div>`;
  const [a,b]=d.querySelectorAll('input'),[go,del]=d.querySelectorAll('button'),out=d.lastElementChild;
  go.onclick=async()=>{if(!a.value||!b.value||a.value>b.value)return out.textContent='Choose a from date and a to date.';out.textContent='Comparing the models…';
