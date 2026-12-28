@@ -2,15 +2,16 @@
 // Free only: Open-Meteo (weather, ground height) and terrain tiles (AWS open data), plotly.js (loaded when the button is pressed).
 (()=>{
 const box=document.createElement('div');box.className='box';box.id='fly3d';box.hidden=true;
-box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button" style="float:none">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="ctl" hidden><label>Weather model / نموذج الطقس<select style="width:100%;min-height:36px"><option value="all">All models together, worst case / كل النماذج (الأسوأ)</option></select></label><p>${[['in','＋ Zoom / تكبير'],['out','－ Zoom / تصغير'],['top','From above / من أعلى'],['side','From the side / من الجانب'],['reset','Reset / إعادة'],['big','⛶ Bigger / ملء الشاشة']].map(([k,t])=>`<button type="button" data-k="${k}" style="float:none;margin:3px;min-height:40px">${t}</button>`).join('')}</p><label>Fly along the route / تتبع خط السير<input type="range" min="0" value="0" style="width:100%;direction:ltr"></label><p class="info" style="direction:ltr;text-align:center"></p></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
+box.innerHTML=`<h3>3D route and weather / خط السير والطقس بالأبعاد الثلاثة</h3><button type="button" style="float:none">Show 3D view / عرض ثلاثي الأبعاد</button><div class="msg"></div><div class="ctl" hidden><label>Weather model / نموذج الطقس<select style="width:100%;min-height:36px"><option value="all">All models together, worst case / كل النماذج (الأسوأ)</option></select></label><p>${[['in','＋ Zoom / تكبير'],['out','－ Zoom / تصغير'],['top','From above / من أعلى'],['side','From the side / من الجانب'],['tall','↕ Height / الارتفاع'],['reset','Reset / إعادة'],['big','⛶ Bigger / ملء الشاشة']].map(([k,t])=>`<button type="button" data-k="${k}" style="float:none;margin:3px;min-height:40px">${t}</button>`).join('')}</p><label>Fly along the route / تتبع خط السير<input type="range" min="0" value="0" style="width:100%;direction:ltr"></label><p><a href="#vprof" class="jump">Flat side profile / المقطع الرأسي</a></p><p class="info" style="direction:ltr;text-align:center"></p></div><div class="plot" style="direction:ltr"></div><div class="list"></div>`;
 // the boxes sit inside the white briefing pack: keep their own text light
-document.head.append(Object.assign(document.createElement('style'),{textContent:'#satbox,#fly3d{background:#14305a}#satbox,#satbox h3,#satbox small,#fly3d,#fly3d h3,#fly3d h4,#fly3d label,#fly3d p,#fly3d li,#fly3d small{color:#eef!important}'}));
+document.head.append(Object.assign(document.createElement('style'),{textContent:'#fly3d .plot{background:#14305a;border-radius:8px}#satbox,#fly3d{background:#14305a}#satbox,#satbox h3,#satbox small,#fly3d,#fly3d h3,#fly3d h4,#fly3d label,#fly3d p,#fly3d li,#fly3d small{color:#eef!important}'}));
 const sat=document.getElementById('satbox'),out=document.getElementById('out');(sat||out).after(box);
 const btn=box.querySelector('button'),ctl=box.querySelector('.ctl'),slide=ctl.querySelector('input'),model=ctl.querySelector('select'),info=ctl.querySelector('.info'),msg=box.querySelector('.msg'),plot=box.querySelector('.plot'),list=box.querySelector('.list'),val=i=>document.getElementById(i).value;
-let route=null,run=0;
+// tall: height stretch chosen with the button, 0 = automatic (low flights are stretched more)
+let route=null,run=0,tall=0;
 const big=on=>{box.style.cssText=on?'position:fixed;inset:0;z-index:9999;margin:0;overflow:auto;background:#14305a;color:#fff':'';if(window.Plotly&&plot.data)Plotly.relayout(plot,{height:on?Math.max(360,innerHeight-190):620})};
 const windy=window.windySetup;
-window.windySetup=(key,path,A,B)=>{windy(key,path,A,B);if(key!=='low'||!A)return;route={path,A,B};run++;box.hidden=false;big(false);ctl.hidden=true;
+window.windySetup=(key,path,A,B)=>{windy(key,path,A,B);if(key!=='low'||!A)return;route={path,A,B};run++;tall=0;box.hidden=false;big(false);ctl.hidden=true;
  const next=[...out.querySelectorAll('h2.sec')].find(h=>h.textContent.startsWith('03'));if(next)next.before(...[sat,box].filter(Boolean));btn.disabled=false;plot.innerHTML=list.innerHTML=msg.textContent=''};
 const HT={1000:360,925:2500,850:4800,700:9900,600:13800,500:18300,400:23600,300:30100,250:34000,200:38600},
 nm=([a,o],[b,p])=>{const r=Math.PI/180,x=(p-o)*r*Math.cos((a+b)/2*r),y=(b-a)*r;return Math.hypot(x,y)*3440},
@@ -100,7 +101,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  // height of the frame follows the flight level and the ground under the route and around it
  const top=Math.ceil(Math.max(cruise*1.25,peak.g*1.5,Math.max(...Z.map(r=>Math.max(...r)))*1.1,5000)/1000)*1000;
  // height is stretched so it can be seen, but only so far: about 25 times true shape at most
- const widthFt=(e-w)*Math.cos((s+n)/2*Math.PI/180)*364000,zz=Math.max(.07,Math.min(.35,18*1.4*top/widthFt)),stretch=Math.round(zz/top*widthFt/1.4);
+ const widthFt=(e-w)*Math.cos((s+n)/2*Math.PI/180)*364000,mult=tall||(cruise<=10000?2.5:1),zz=Math.min(.9,mult*Math.max(.07,Math.min(.35,18*1.4*top/widthFt))),stretch=Math.round(zz/top*widthFt/1.4);
  const data=[{type:'surface',x:gx,y:gy,z:Z,surfacecolor:col,customdata:Z,showscale:false,contours:{z:{show:true,start:2000,end:9000,size:2000,color:'rgba(40,25,10,.55)',width:1}},hovertemplate:'ground %{customdata:,.0f} ft<extra></extra>',cmin:-700,cmax:8000,
    colorscale:[[0,'#1d5c8c'],[.078,'#1d5c8c'],[.081,'#6f9a62'],[.1,'#b9b27c'],[.14,'#d8c393'],[.3,'#b89360'],[.55,'#8a6541'],[.8,'#6b4a35'],[1,'#f2eee8']],
    lighting:{ambient:.55,diffuse:.85,specular:.12,roughness:.85,fresnel:.05},lightposition:{x:-2000,y:-1500,z:2500}},
@@ -146,6 +147,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  ctl.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
   if(k==='in')zoom(.7);else if(k==='out')zoom(1.4);else if(k==='top')look({...home,eye:{x:0,y:-.01,z:2.1}});
   else if(k==='side'){const a=at(P[0]),z=at(P[P.length-1]),x=z.y-a.y,y=a.x-z.x,d=2/(Math.hypot(x,y)||1),g=y>0?-d:d;look({...home,eye:{x:x*g,y:y*g,z:.75}})}
+  else if(k==='tall'){tall=mult===1?2.5:mult===2.5?4:1;show()}
   else if(k==='reset'){slide.value=0;info.textContent='';ctl.querySelector('[data-k=side]').click()}else big(box.style.position!=='fixed')});
  slide.max=P.length-1;slide.value=0;info.textContent='';
  slide.oninput=()=>{const p=P[+slide.value],m=at(p);look({...home,center:m,eye:{x:m.x-.15,y:m.y-.55,z:m.z+.3}});info.innerHTML=tip(p)};
