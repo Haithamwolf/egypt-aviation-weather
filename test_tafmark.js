@@ -1,0 +1,10 @@
+const assert=require('assert'),{viz}=require('./wxviz.js');
+const now=new Date('2026-12-28T11:00Z'),taf='TAF OKKK 280500Z 2806/2912 15012KT 7000 SCT040';
+const at=iso=>viz(null,taf,false,now,{t:new Date(iso),en:'arrival',ar:'x'});
+const left=h=>+h.match(/left:([\d.]+)%;border-left:3px solid #c0392b/)[1];
+assert(left(at('2026-12-28T21:00Z'))>left(at('2026-12-28T12:00Z')));
+assert(left(at('2026-12-28T21:00Z'))===50);
+assert(at('2026-12-28T21:00Z').includes('your arrival time, 23:00'));
+assert(!at('2026-12-30T00:00Z').includes('#c0392b'));
+assert(viz(null,taf,false,now).includes('Red line = now'));
+console.log('taf mark ok');

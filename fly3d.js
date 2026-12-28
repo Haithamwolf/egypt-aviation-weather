@@ -42,6 +42,9 @@ const SUMMITS=[['Mt Catherine',28.5117,33.9525,2629],['Gebel Shayeb El Banat',26
 // n points spaced evenly along the path
 const sample=(path,n)=>{const d=[0];for(let i=1;i<path.length;i++)d.push(d[i-1]+nm(path[i-1],path[i]));const T=d[d.length-1];
  return [...Array(n)].map((_,k)=>{const s=T*k/(n-1);let i=1;while(i<d.length-1&&d[i]<s)i++;const f=(s-d[i-1])/((d[i]-d[i-1])||1),a=path[i-1],b=path[i];return {lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,s,T}})};
+// each point of the line with the ground samples halfway to its neighbours; the terrain tiles are loaded for all of them,
+// because a sample between two points can fall on a tile that neither point is on
+const nearby=line=>line.map((p,i)=>{const near=[p];for(const q of [line[i-1],line[i+1]])if(q)for(const k of [.17,.34,.5])near.push({lat:p.lat+(q.lat-p.lat)*k,lon:p.lon+(q.lon-p.lon)*k});return near});
 async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading… / جار التحميل';
  try{
  const vfr=val('rules')==='V',cruise=+val('fl')*(vfr?1:100),tas=+val('tas'),t=val('date')+'T'+val('time'),
@@ -56,7 +59,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   gx=[...Array(G)].map((_,i)=>w+(e-w)*i/(G-1)),gy=[...Array(G)].map((_,i)=>s+(n-s)*i/(G-1));
  const f=a=>a.map(v=>v.toFixed(3)).join(),day=d=>d.toISOString().slice(0,10);
  const vars=['cloud_cover_low','cloud_cover_mid','cloud_cover_high','precipitation','weather_code','visibility','freezing_level_height','wind_gusts_10m',...[L,L2].flatMap(l=>[`wind_speed_${l}hPa`,`wind_direction_${l}hPa`]),`temperature_${L}hPa`];
- const line=sample(route.path,700),[W,H,fine]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(new Date(+P[P.length-1].time+36e5))}`),terrain(w,s,e,n),terrain(w,s,e,n,line),lib()]);
+ const line=sample(route.path,700),around=nearby(line),[W,H,fine]=await Promise.all([get(`https://api.open-meteo.com/v1/forecast?latitude=${f(lats)}&longitude=${f(lons)}&hourly=${vars}&models=${Object.keys(MODELS)}&wind_speed_unit=kn&timezone=UTC&start_date=${day(dep)}&end_date=${day(new Date(+P[P.length-1].time+36e5))}`),terrain(w,s,e,n),terrain(w,s,e,n,around.flat()),lib()]);
  if(me!==run)return;
  // each map cell keeps its highest of 9 samples so peaks are not lost; colour marks the sea (the Qattara and Jordan lows stay land)
  const dx=(e-w)/(G-1)/5,dy=(n-s)/(G-1)/5,low=(a,o)=>a>28.3&&a<30.7&&o>25.8&&o<29.3||a>30.9&&a<33&&o>35.3&&o<35.7,col=[],
@@ -64,7 +67,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   Z=gy.map(a=>{const c=[],row=gx.map(o=>{let m=-1e9;for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)m=Math.max(m,H(a+i*dy,o+j*dx));c.push(m<=0&&!low(a,o)?-700:Math.max(0,m));return Math.max(0,m)});col.push(c);return row});
  const ground=p=>Math.max(0,fine(p.lat,p.lon)),CLEAR=500,
   // the level asked for, and the flyable profile over the ground
-  track=profile(line.map((p,i)=>{const near=[p];for(const q of [line[i-1],line[i+1]])if(q)for(const k of [.17,.34,.5])near.push({lat:p.lat+(q.lat-p.lat)*k,lon:p.lon+(q.lon-p.lon)*k});const g=Math.max(...near.map(ground)),want=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);return {...p,g,want,low:p.s>5&&p.s<total-5&&want<g+CLEAR}}),CLEAR),
+  track=profile(line.map((p,i)=>{const g=Math.max(...around[i].map(ground)),want=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);return {...p,g,want,low:p.s>5&&p.s<total-5&&want<g+CLEAR}}),CLEAR),
   peak=track.reduce((a,b)=>b.g>a.g?b:a),lows=[];
  track.forEach((p,i)=>{if(!p.low)return;const r=lows[lows.length-1];r&&r.i===i-1?(r.i=i,r.b=p.s):lows.push({i,a:p.s,b:p.s})});
  // compare the terrain data with published summit heights inside the map (fine tiles around each summit)
