@@ -1,4 +1,4 @@
-const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges}=require('./profile.js');
+const assert=require('assert'),{pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU,pfRanges,pfWorst,pfMap,pfKm,pfGusty}=require('./profile.js');
 assert.deepStrictEqual(pfDates('2026-12-20','2026-12-30','2026-12-28'),['2026-12-28','2026-12-29','2026-12-30']);
 assert.strictEqual(pfDates('2027-01-01','2027-03-01','2026-12-28').at(-1),'2027-01-12');
 assert.strictEqual(pfDates('2027-02-01','2027-02-02','2026-12-28').length,0);
@@ -10,4 +10,7 @@ assert.deepStrictEqual(pfMerge([[6,['wind above your landing limit at HECA']],[7
 assert.strictEqual(pfTafWind([['prevailing','32012KT 9999'],['TEMPO','35018G32KT']]),32);assert.strictEqual(pfTafWind(null),null);
 assert.strictEqual(Math.round(5*PFVU.km),5000);assert.strictEqual(Math.round(10000*PFVU.ft),3048);
 assert.strictEqual(pfRanges([14,6,8,7]),'06Z to 08Z, 14Z');assert.strictEqual(pfRanges([]),'');
+const pw=pfWorst([{where:'A',hour:3,list:['x'],vis:2000,wind:10},{where:'A',hour:4,list:[],vis:800,wind:35},{where:'B',hour:4,list:[]}]);assert.deepStrictEqual([pw.length,pw[0].vis,pw[0].wind,[...pw[0].hours],pw[1].vis??null],[2,800,35,[3],null]);
+assert.ok(!pfMap([[30,31],[31,32],[30,31]],['<a>','B','<a>'],[{p:[30,31],where:'A',bad:true}]).includes('NaN'));assert.strictEqual(pfKm(5500),'5.5 km');
+assert.deepStrictEqual([pfGusty(10,26),pfGusty(25,31),pfGusty(15,20),pfGusty(5,null)],[true,true,false,false]);
 console.log('profile ok');
