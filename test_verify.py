@@ -13,4 +13,5 @@ assert (s['ecmwf_ifs025']['wok'], s['ecmwf_ifs025']['vm'], s['ecmwf_ifs025']['sf
 assert (s['gfs_seamless']['wok'], s['gfs_seamless']['vh'], s['gfs_seamless']['sf']) == (0, 1, 1)
 assert s['all']['vh'] == 1 and s['icon_seamless']['wn'] == 0
 assert len(verify.airports()) == 23
+assert s['icon_seamless']['vn'] == 0 and s['gfs_seamless']['vn'] == 1
 print('verify ok')

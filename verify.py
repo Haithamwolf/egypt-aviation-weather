@@ -57,7 +57,7 @@ def together(rows):
 def score(saved, seen):
     """saved: {station: {hour: [row per model]}} -> counts per model, plus all of them together"""
     names = MODELS + ['all']
-    s = {n: dict.fromkeys(['wn', 'wok', 'tn', 'tok', 'vh', 'vm', 'vf', 'sh', 'sm', 'sf'], 0) for n in names}
+    s = {n: dict.fromkeys(['wn', 'wok', 'tn', 'tok', 'vn', 'vh', 'vm', 'vf', 'sn', 'sh', 'sm', 'sf'], 0) for n in names}
     for code, hours in saved.items():
         for hour, rows in hours.items():
             obs = seen.get((code, hour))
@@ -77,6 +77,7 @@ def score(saved, seen):
                                      ('s', None if f[3] is None else f[3] >= 95, ts)):
                     if said is None or was is None:
                         continue
+                    c[k + 'n'] += 1
                     if said or was:
                         c[k + ('h' if said and was else 'm' if was else 'f')] += 1
     return s
