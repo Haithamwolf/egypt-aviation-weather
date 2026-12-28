@@ -58,15 +58,20 @@ function pfRwy(text,known=[],vary=0){const out=[];for(const t of String(text||''
   const [x,y]=t.split('/'),k=known.find(r=>r[0]===x&&r[1]===y),r=known.find(r=>r[0]===y&&r[1]===x);
   out.push([x,y,k?k[2]:r?(r[2]+180)%360:(a*10+vary)%360])}
  return out}
-// the home table's cells, short enough for a phone: wind "270/25G36", runway "23R" over "H19 X16R g24"
+// the home table's wind, short enough for a phone: "270/25G36"
 const pfShortWind=(d,w,g)=>w==null?'—':`${d==null?'VRB':String(Math.round(d)).padStart(3,'0')}/${Math.round(w)}${g==null?'':'G'+Math.round(g)}`;
-const pfRwyCell=e=>!e?'—':e.n==null?'any':`<b>${e.n}</b><br><small>H${e.head} X${e.x}${e.x?e.side:''}${e.gx==null?'':' g'+e.gx}</small>`;
+// one line each time the runway in use changes; a row is {hour,n,head,x,gx,side}
+function pfRwyLines(list){const out=[];for(const r of list){const l=out[out.length-1];if(l&&l.n===r.n&&r.hour===l.to+1){l.to=r.hour;l.rows.push(r)}else out.push({n:r.n,from:r.hour,to:r.hour,rows:[r]})}
+ const h=x=>String(x).padStart(2,'0'),span=v=>{const a=Math.min(...v),b=Math.max(...v);return a===b?`${a}`:`${a}–${b}`};
+ return out.map(o=>{const when=`${o.from===o.to?h(o.from):`${h(o.from)}–${h(o.to)}`} LT`;if(o.n==null)return `${when}: any runway (light or variable wind)`;
+  const side=[...new Set(o.rows.filter(r=>r.x).map(r=>r.side))],gx=o.rows.map(r=>r.gx).filter(x=>x!=null);
+  return `${when}: RWY ${o.n} · headwind ${span(o.rows.map(r=>r.head))}, crosswind ${span(o.rows.map(r=>r.x))}${side.length===1?` ${side[0]==='L'?'left':'right'}`:''}${gx.length?` (gust ${Math.max(...gx)})`:''} kt`})}
 // the warnings that make a day or place red; they are listed first and filled red
 const pfRed=x=>/^thunderstorm|very low visibility|below your minimum|above your landing limit|within 500 ft|stronger than your speed|TAF reports .*(TS|CB)/.test(x);
 const pfByRed=list=>[...list].sort((a,b)=>pfRed(b)-pfRed(a));
 // rough air near the ground: strong gusts, or gusts well above the steady wind
 const pfGusty=(wind,gust)=>gust!=null&&(gust>=30||(wind!=null&&gust-wind>=15));
-if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,pfRuns,PFVU,pfWorst,pfMap,pfKm,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed,pfRwy,pfShortWind,pfRwyCell};
+if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pfLimits,pfTafWind,pfRanges,pfRuns,PFVU,pfWorst,pfMap,pfKm,pfCross,pfLocal,pfUtc,pfDetail,pfTafBest,pfWindTxt,pfRed,pfByRed,pfRwy,pfShortWind,pfRwyLines};
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
@@ -83,7 +88,7 @@ box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 .pfkey{display:flex;flex-wrap:wrap;gap:10px;font-size:12px}.pfkey span+span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:4px}
 .pfp{border-inline-start:6px solid #4ade80;border-radius:6px;background:rgba(127,160,220,.12);padding:8px 10px;margin:8px 0}.pfp.r{border-color:#ff6b6b}.pfp.y{border-color:#ffd34d}
 .pfv{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:4px}.pfv i{display:block;font-style:normal;font-size:11px;opacity:.7}.pfh{margin-top:6px;font-size:13px}
-.pfw{background:#ff6b6b;color:#06111f;border-radius:4px;padding:0 4px}#prof .pftab table{width:100%;font-size:12px}#prof .pftab th,#prof .pftab td{padding:4px 3px;text-align:start}#prof .pfi span.pfx,.pfh .pfx{background:#ff6b6b;border-color:#ff6b6b;color:#06111f;font-weight:700}.pfh .pfx{border-radius:6px;padding:2px 6px;margin:2px 0}.pfi{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pfi span{border:1px solid #6b84ad;border-radius:12px;padding:3px 9px;font-size:13px}</style>
+.pfw{background:#ff6b6b;color:#06111f;border-radius:4px;padding:0 4px}.pfrwy{font-size:13px;line-height:1.6}#prof .pftab table{width:100%;font-size:12px}#prof .pftab th,#prof .pftab td{padding:4px 3px;text-align:start}#prof .pfi span.pfx,.pfh .pfx{background:#ff6b6b;border-color:#ff6b6b;color:#06111f;font-weight:700}.pfh .pfx{border-radius:6px;padding:2px 6px;margin:2px 0}.pfi{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pfi span{border:1px solid #6b84ad;border-radius:12px;padding:3px 9px;font-size:13px}</style>
 <details id="pedit"><summary></summary><label>Name / الاسم<input id="pn" autocomplete="off"></label><label>Aircraft / الطائرة<select id="pac">${AC.map(a=>`<option>${a.n}</option>`).join('')}</select></label>
 <label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport name, your own / اسم المطار<input id="phn" maxlength="40" placeholder="Home airport"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Home runways, one or more / ممرات المطار الأساسي<input id="prw" autocomplete="off" placeholder="05/23, 16/34"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly / أقل رؤية للطيران<input type="number" id="pv" min="0" step="any"><select id="pvu" aria-label="Visibility unit / وحدة الرؤية"><option value="m">metres / متر</option><option value="km">km / كيلومتر</option><option value="ft">feet / قدم</option></select></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg" style="clear:both"></p></details>
 <div id="pmine" style="clear:both"></div>
@@ -176,11 +181,11 @@ const overWind=m=>!!P.maxw&&Math.max(m.wind||0,m.gust||0)>P.maxw,reading=m=>[pfK
 // the pilot's own runways first, else the airport's from OurAirports; magnetic numbers are turned to true in Egypt (about 5° east)
 const homeRwy=()=>{const [lat,lon]=P.home.p,u=pfRwy(P.rwy,RW[P.home.id],lat>21.5&&lat<32&&lon>24.5&&lon<37?5:0);RW['~home']=u&&u.length?u:RW[P.home.id]||[];return '~home'};
 const inUse=(id,m)=>m.dir==null||!(m.wind>=3)?{n:null}:rwyEnds(id,m.dir,m.wind,m.gust).sort((a,b)=>b.head-a.head||a.x-b.x)[0];
-const homeCells=(m,rid)=>{const w=pfShortWind(m.dir,m.wind,m.gust);return [m.vis==null?'—':m.vis>=10000?'10+':(m.vis/1000).toFixed(1),overWind(m)?`<b class="pfw">${w}</b>`:w,m.base==null?'—':m.base,m.rain?m.rain.toFixed(1):'—',pfRwyCell(RW[rid].length?inUse(rid,m):null)]};
+const homeCells=m=>{const w=pfShortWind(m.dir,m.wind,m.gust);return [m.vis==null?'—':m.vis>=10000?'10+':(m.vis/1000).toFixed(1),overWind(m)?`<b class="pfw">${w}</b>`:w,m.base==null?'—':m.base,m.rain?m.rain.toFixed(1):'—']};
 async function homeOutlook(){const rid=homeRwy(),W=await fetchAt([P.home.p]),T=await tafs([P.home.id]),h=W.main[0],today=lday(Date.now()),at=h.time.map(t=>Date.parse(t+'Z'));
- return pfDates(today,lday(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[],hrs=[],ms=[];let red=false;
-  for(let i=0;i<h.time.length;i++){if(lday(at[i])!==date||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id,T[P.home.id],homeName());red||=r.red;ms.push({where:'',list:[],...r.m});hits.push([lhour(at[i]),r.list]);hrs.push([lhour(at[i]),...homeCells(r.m,rid)]);if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
-  return {date,red,list:hits.length?pfDetail(pfMerge(hits),pfWorst(ms)[0],P.minv):['no forecast'],more:hrs.length?`<div class="pftab">${table(pfRuns(hrs).map(([t,...v])=>[t.replace(/:00| LT/g,'').replace(' to ','–'),...v]),['LT','Vis km','Wind kt','Cloud ft','Rain mm','RWY'])}</div><p><small>${RW[rid].length?'Wind: direction/speed, G gust. Runway: H headwind, X crosswind, L or R side, g gust crosswind (kt). Suggested from forecast wind; ATC and NOTAMs decide the runway in use.':'Add your home runways in My details to see the runway in use.'}</small></p>`:'',info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
+ return pfDates(today,lday(Date.now()+9*864e5),today).map(date=>{const hits=[],vis=[],gust=[],hrs=[],ms=[],use=[];let red=false;
+  for(let i=0;i<h.time.length;i++){if(lday(at[i])!==date||h.weather_code[i]==null)continue;const r=look(W,0,i,0,false,P.home.id,T[P.home.id],homeName());red||=r.red;ms.push({where:'',list:[],...r.m});hits.push([lhour(at[i]),r.list]);hrs.push([lhour(at[i]),...homeCells(r.m)]);if(RW[rid].length)use.push({hour:lhour(at[i]),...inUse(rid,r.m)});if(r.w.vis!=null)vis.push(r.w.vis);if(r.w.gust!=null)gust.push(r.w.gust)}
+  return {date,red,list:hits.length?pfDetail(pfMerge(hits),pfWorst(ms)[0],P.minv):['no forecast'],more:hrs.length?`${use.length?`<p class="pfrwy"><b>🛬 Runway in use / الممر المستخدم</b><br>${pfRwyLines(use).join('<br>')}</p>`:''}<div class="pftab">${table(pfRuns(hrs).map(([t,...v])=>[t.replace(/:00| LT/g,'').replace(' to ','–'),...v]),['LT','Vis km','Wind kt','Cloud ft','Rain mm'])}</div><p><small>${RW[rid].length?'Wind: direction/speed, G gust. The runway is suggested from forecast wind; ATC and NOTAMs decide the runway in use.':'Add your home runways in My details to see the runway in use.'}</small></p>`:'',info:`${vis.length?`lowest visibility ${(Math.min(...vis)/1000).toFixed(1)} km`:''}${gust.length?`, strongest gust ${Math.round(Math.max(...gust))} kt`:''}`}})}
 const pad2=x=>String(x).padStart(2,'0');
 async function routine(f,days){await ready;const ac=AC.find(a=>a.n===P.ac)||AC[0],burn=P.burn||toLb(BURN[ac.n]),stops=[P.home.p,...f.pts.map(x=>x.p),P.home.p];
  const n=stops.length,nm=stops.slice(1).reduce((s,p,i)=>s+gc(stops[i],p).nm,0),fine=along(stops,100);
