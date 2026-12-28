@@ -25,8 +25,13 @@ const ready=fetch('fldata.json').then(r=>{if(!r.ok)throw r.status;return r.json(
 $('aps').innerHTML=Object.entries(d.ap).map(([i,a])=>`<option value="${i}">${esc(a[1]||a[0])}, ${esc(a[2])} · ${esc(a[0])}</option>`).join('')});
 ready.catch(()=>$('out').innerHTML='<p class="box">Could not load the airport list. Reload the page. / تعذّر تحميل قائمة المطارات</p>');
 $('ac').innerHTML=AC.map((a,i)=>`<option value="${i}">${a.n}</option>`).join('');
-const setRules=()=>{const a=AC[$('ac').value],v=$('rules').value==='V',f=$('fl');f.min=v?500:10;f.max=v?14500:510;f.step=v?100:5;f.value=v?(a.heli?1000:4500):a.fl;
-$('fll').textContent=v?'Requested altitude, feet / الارتفاع المطلوب بالقدم':'Requested flight level / مستوى الطيران المطلوب'};
+// level unit: F flight level, M feet above sea level, A feet above ground
+const unit=()=>document.querySelector('[name=unit]:checked').value;
+const setUnit=()=>{const a=AC[$('ac').value],v=$('rules').value==='V',u=unit(),f=$('fl'),ft=u!=='F';f.min=ft?500:10;f.max=u==='A'?10000:ft?(v?14500:a.ceil*100):510;f.step=ft?100:5;
+f.value=u==='A'?1000:u==='M'?(v?(a.heli?1000:4500):Math.min(a.fl*100,a.ceil*100)):v?(a.heli?10:45):a.fl;
+$('fll').textContent=u==='F'?'Requested flight level / مستوى الطيران المطلوب':u==='M'?'Altitude, feet MSL / الارتفاع فوق سطح البحر بالقدم':'Height, feet AGL / الارتفاع فوق الأرض بالقدم'};
+const setRules=()=>{document.querySelector(`[name=unit][value=${$('rules').value==='V'?'M':'F'}]`).checked=true;setUnit()};
+for(const r of document.querySelectorAll('[name=unit]'))r.onchange=setUnit;
 const fill=()=>{const a=AC[$('ac').value];$('tas').value=a.tas;$('burn').value=toLb(BURN[a.n]);$('rules').value=a.heli?'V':'I';setRules()};$('ac').onchange=fill;$('rules').onchange=setRules;fill();
 {const n=new Date(Date.now()+36e5).toISOString();$('date').value=n.slice(0,10);$('time').value=n.slice(11,16)}
 const isPin=id=>/^PIN[1-4]$/.test(id);
@@ -125,7 +130,7 @@ catch(_){await attach($('ch_'+id),files)}}
 const cycle=(now=Date.now())=>{const e=Date.UTC(2026,0,22),c=new Date(e+Math.floor((now-e)/24192e5)*24192e5),y=c.getUTCFullYear();return String(y%100)+String(Math.floor((c-Date.UTC(y,0,1))/24192e5)+1).padStart(2,'0')};
 $('form').onsubmit=async e=>{e.preventDefault();const out=$('out'),say=t=>out.innerHTML=`<p class="box">${t}</p>`;
 try{await ready}catch(_){return}
-const ac=AC[$('ac').value],tas=+$('tas').value,vfr=$('rules').value==='V',burn=+$('burn').value,entered=+$('fl').value/(vfr?100:1),lvl=f=>vfr?Math.round(f*100).toLocaleString('en-GB')+' ft':'FL'+pad(f),A_=code($('from').value),B_=code($('to').value);
+const ac=AC[$('ac').value],tas=+$('tas').value,vfr=$('rules').value==='V',burn=+$('burn').value,un=unit(),agl=un==='A'?+$('fl').value:0,toFL=v=>un==='F'?+v:+v/100,entered=toFL($('fl').value),lvl=f=>un==='F'?'FL'+pad(f):Math.round(f*100).toLocaleString('en-GB')+' ft MSL',A_=code($('from').value),B_=code($('to').value);
 if(!DB.ap[A_]||!DB.ap[B_])return say('Choose both airports from the list (4-letter ICAO code) / اختر المطارين من القائمة');
 if(A_===B_)return say('Choose two different airports / اختر مطارين مختلفين');
 const t=`${$('date').value}T${$('time').value}`,dep=$('tz').value==='Z'?new Date(t+':00Z'):cairoToDate(t),ahead=(dep-Date.now())/864e5;
@@ -137,7 +142,7 @@ if(VIA.some(v=>v.lv&&!(+v.lv>=+$('fl').min&&+v.lv<=+$('fl').max)))return say(`A 
 if(!await takePoint())return say('A point on the way was not recognised. Check it above. / نقطة غير معروفة');
 say('Planning the route… / جارٍ تخطيط المسار');
 try{const a=DB.ap[A_],b=DB.ap[B_],G=gc([a[3],a[4]],[b[3],b[4]]),D0=[a[3],a[4]],D1=[b[3],b[4]];
-const low=vfr||ac.heli||entered<=150,tiles={},tile=(Z,k)=>tiles[Z+'/'+k]||(tiles[Z+'/'+k]=new Promise((ok,no)=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);ok(x.getImageData(0,0,256,256).data)};m.onerror=no;m.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${k}.png`})),
+const low=vfr||ac.heli||!!agl||entered<=150,tiles={},tile=(Z,k)=>tiles[Z+'/'+k]||(tiles[Z+'/'+k]=new Promise((ok,no)=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);ok(x.getImageData(0,0,256,256).data)};m.onerror=no;m.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${k}.png`})),
 top=async(p,Z,r)=>{const W=256<<Z,la=p[0]*Math.PI/180,X=Math.floor((p[1]+180)/360*W),Y=Math.floor((1-Math.asinh(Math.tan(la))/Math.PI)/2*W),R=Math.ceil(r/(40075017*Math.cos(la)/W)),T={},need=[];
 for(let a=(X-R)>>8;a<=(X+R)>>8;a++)for(let b=(Y-R)>>8;b<=(Y+R)>>8;b++)need.push(tile(Z,((a%(1<<Z))+(1<<Z))%(1<<Z)+'/'+b).then(d=>T[a+'/'+b]=d));await Promise.all(need);
 let m=-500;for(let y=Y-R;y<=Y+R;y++)for(let x=X-R;x<=X+R;x++){if((x-X)**2+(y-Y)**2>R*R)continue;const d=T[(x>>8)+'/'+(y>>8)],k=((y&255)*256+(x&255))*4,h=d[k]*256+d[k+1]+d[k+2]/256-32768;if(h>m)m=h}return Math.round(m*3.2808)},
@@ -148,14 +153,14 @@ const res=await tf(`${OM}latitude=${cells.map(c=>c[2][0].toFixed(2))}&longitude=
 const C={};[].concat(await res.json()).forEach((o,k)=>{const h=o.hourly,i=hourIndex(h.time,dep);C[cells[k][0]+','+cells[k][1]]=h.weather_code[i]>=95?20:h.visibility[i]<5000?4:h.cloud_cover_low[i]>=80?1:0});
 return rows.map((r,i)=>r.map((_,j)=>r.length>1?C[Math.max(1,i-(i%2?0:1))+','+Math.round(j/3)*3]||0:0))};
 let wxFail=false;
-const vfrLeg=async(x,y)=>{const rows=corridor(gc(x,y)),flat=await Promise.all(rows.flat().map(p=>top(p,8,7000)));let k=0;const el=rows.map(r=>r.map(()=>flat[k++]));return lowRoute(rows,el,entered*100,await wxCost(rows).catch(()=>{wxFail=true;return null}))};
+const vfrLeg=async(x,y)=>{const rows=corridor(gc(x,y)),flat=await Promise.all(rows.flat().map(p=>top(p,8,7000)));let k=0;const el=rows.map(r=>r.map(()=>flat[k++]));return lowRoute(rows,el,agl?ac.ceil*100:entered*100,await wxCost(rows).catch(()=>{wxFail=true;return null}))};
 const mode=VIA.length?routeMode():'auto',o={vfr:vfr?vfrLeg:null,vors:DB.vor},MODES=[['mine','My points only'],['auto','System suggestion'],['both','My points + suggestions']],
 ALT=VIA.length?await Promise.all(MODES.map(([m])=>buildRoute(m,D0,D1,VIA,o))):[await buildRoute('auto',D0,D1,VIA,o)],RT=VIA.length?ALT[MODES.findIndex(m=>m[0]===mode)]:ALT[0],path=RT.path,
 PATH=along(path,100)[99].x,S4=along(path,401),spot=x=>S4[Math.round(x/PATH*400)].p,abeam=p=>S4.reduce((m,s)=>gc(s.p,p).nm<gc(m.p,p).nm?s:m).x,
 // an airway has no position of its own: its level starts where the route joins it
 joins=v=>{if(v.p)return abeam(v.p);const k=RT.stops.findIndex(s=>s.via===v.awy);return k<0?null:k?abeam(RT.stops[k-1].p):0},
-VX=VIA.map(v=>({id:v.id,x:joins(v),lv:v.lv?+v.lv/(vfr?100:1):null})).filter(v=>v.x!=null).sort((x,y)=>x.x-y.x),SX=RT.stops.map(v=>({id:v.id,x:abeam(v.p)})),
-CUT=levelCuts(VX.map(v=>v.x),SX.map(v=>v.x),PATH),X=legXs(CUT,Math.min(12,Math.max(4,Math.ceil(PATH/300))),PATH),n=X.length-1,P=X.map(spot),pts={nm:PATH,p:P,x:X},all=[...P,...alts.map(i=>[DB.ap[i][3],DB.ap[i][4]])];
+VX=VIA.map(v=>({id:v.id,x:joins(v),lv:v.lv?toFL(v.lv):null})).filter(v=>v.x!=null).sort((x,y)=>x.x-y.x),SX=RT.stops.map(v=>({id:v.id,x:abeam(v.p)})),
+CUT=levelCuts(VX.map(v=>v.x),[...SX.map(v=>v.x),...(agl?[...Array(Math.ceil(PATH/25))].map((_,k)=>k*25):[])],PATH,agl?20:80),X=legXs(CUT,Math.min(12,Math.max(4,Math.ceil(PATH/300))),PATH),n=X.length-1,P=X.map(spot),pts={nm:PATH,p:P,x:X},all=[...P,...alts.map(i=>[DB.ap[i][3],DB.ap[i][4]])];
 const vars=[...PL.flatMap(([p])=>[`wind_speed_${p}hPa`,`wind_direction_${p}hPa`,`temperature_${p}hPa`,`cloud_cover_${p}hPa`]),'visibility','wind_speed_10m','wind_direction_10m','wind_gusts_10m','weather_code','cloud_cover_low','temperature_2m','dew_point_2m','pressure_msl','precipitation','freezing_level_height'];
 const r=await tf(`${OM}latitude=${all.map(p=>p[0].toFixed(3))}&longitude=${all.map(p=>p[1].toFixed(3))}&hourly=${vars}&wind_speed_unit=kn&start_date=${iso(+dep)}&end_date=${iso(Math.min(+dep+1728e5,Date.now()+1296e6))}&timezone=GMT`);if(!r.ok)throw r.status;
 const H=(await r.json()).map(x=>x.hourly),mv=a[6],tc=course(P[0],P[n]),mc=(tc-mv+360)%360,rk=vfr?{...ac,heli:1}:ac;
@@ -164,6 +169,7 @@ let wide=false;if(low&&gf&&q[99].x<=600)try{for(const s of along(path,Math.ceil(
 let cmp='';if(gf)try{const t=await Promise.all(q.map(x=>top(x.p,wide?10:8,0))),r=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${q.map(x=>x.p[0].toFixed(4))}&longitude=${q.map(x=>x.p[1].toFixed(4))}`);if(!r.ok)throw r.status;
 const c=(await r.json()).elevation.map(m=>Math.round(m*3.2808));if(c.length!==q.length||!c.every(Number.isFinite))throw 'bad';gf=gf.map((v,i)=>Math.max(v,c[i]));ground=Math.max(...gf);cmp=compareBox(q,t,c)}catch(_){cmp='<p class="warn">Second terrain source could not be loaded: one source only.</p>'}
 let obs=null;try{obs=[];for(const [la,lo,h,known,name] of '28.0571,33.1953,446,0,1;28.0823,33.241,128,0,1;28.0554,33.2449,203,0,1;28.0679,33.2591,102,0,1;28.1084,33.2068,125,0,1;28.0572,33.2631,151,0,1;28.1029,33.2009,164,0,1;28.0585,33.2304,285,0,1;28.1102,33.2088,89,0,1;28.0537,33.2591,194,0,1;28.0754,33.1997,407,0,1;28.0738,33.1983,433,0,1;28.0663,33.2228,299,0,1;28.0698,33.2269,256,0,1;28.0625,33.253,141,0,1;28.0661,33.2571,121,0,1;28.0554,33.2611,164,0,1;28.059,33.2651,177,0,1;28.0607,33.2672,154,0,1;28.1049,33.2191,108,0,1;28.0643,33.255,125,0,1;28.1084,33.2228,95,0,1;29.2883,32.5827,102,0,2;29.2963,32.5758,148,0,2;29.3006,32.59,98,0,2;29.2944,32.5649,197,0,2;29.302,32.5748,190,0,2;29.3105,32.5894,69,0,2;29.2997,32.5595,243,0,2;29.2736,32.5937,39,0,2;28.1192,33.1877,102,0,2;29.2523,32.6063,52,0,2;29.2852,32.5927,66,0,2;28.0701,33.177,377,0,2;29.2672,32.5844,69,0,2;29.976,31.1308,755,1,6;30.0519,31.2013,295,1,2;27.3085,33.7095,26,0,2;29.1588,32.627,36,0,3;29.1589,32.6241,46,0,3;29.1589,32.6227,46,0,3;29.1651,32.6295,43,0,3;29.159,32.6171,46,0,3;29.1654,32.6236,56,0,3;29.1653,32.608,59,0,3;27.3086,33.7156,33,0,2;28.1415,33.1575,167,0,0;28.1507,33.1679,39,0,0;28.1476,33.1645,72,0,0;28.1489,33.1174,410,0,0;28.1537,33.1714,20,0,0;28.1544,33.156,56,0,0;28.1591,33.1612,33,0,0;28.1554,33.1731,30,0,0;28.1715,33.1591,46,0,0;28.1703,33.1416,112,0,0;28.1719,33.1433,95,0,0;28.1746,33.1626,33,0,0;28.1684,33.1557,43,0,0;28.1733,33.145,56,0,0;28.1769,33.133,82,0,0;28.1739,33.1295,125,0,0;28.178,33.1502,43,0,0;28.1764,33.1485,52,0,0;28.1826,33.1554,33,0,0;29.1582,32.601,75,0,3;28.155,33.1243,325,0,0;28.1561,33.1418,138,0,0;28.1652,33.1681,16,0,0;28.1647,33.1191,223,0,0;28.17,33.1574,36,0,0;28.1672,33.1381,108,0,0;28.1708,33.126,138,0,0;28.1688,33.1399,98,0,0;28.1692,33.1243,144,0,0;28.1748,33.1466,69,0,0;29.158,32.5995,95,0,3;29.1583,32.6025,75,0,3;29.1585,32.6054,69,0,3;28.1723,33.1276,125,0,0;29.1586,32.6069,89,0,3;29.1584,32.6329,36,0,3;29.1584,32.6039,72,0,3;29.1582,32.6343,33,0,3;29.2067,32.5711,105,0,2;29.2064,32.5584,121,0,2;29.1823,32.5726,92,0,5;29.1887,32.5491,171,0,2;29.1943,32.5381,220,0,2;29.2048,32.5164,354,0,2;29.1715,32.6081,56,0,4;29.1717,32.6113,66,0,4;29.181,32.595,118,0,4;29.1655,32.6167,56,0,3;29.1647,32.581,105,0,5;29.1588,32.5765,102,0,5;29.1588,32.5783,95,0,5;29.1591,32.5559,121,0,5;29.1592,32.5484,108,0,5;29.1592,32.5409,151,0,5;29.1652,32.5267,207,0,5;29.1704,32.5891,66,0,5;29.1706,32.5723,92,0,5;29.1709,32.548,144,0,5;29.1707,32.5611,118,0,5;29.1763,32.5896,75,0,5;29.1709,32.5424,167,0,5;29.1709,32.5461,141,0,5;29.1763,32.5859,95,0,5;29.1764,32.5653,98,0,5;27.3145,33.7029,26,0,2;27.3003,33.7152,59,0,2;27.3055,33.7135,39,0,2;27.3041,33.7179,33,0,2;27.3071,33.7146,26,0,2;27.3134,33.7015,33,0,2;27.3113,33.7116,23,0,2;27.3061,33.7163,23,0,2;29.2052,32.605,33,0,2;29.2005,32.5942,79,0,2;29.2055,32.6136,33,0,2;29.2004,32.6059,36,0,2;29.2002,32.6098,39,0,2;29.2237,32.6034,36,0,2;27.3049,33.7185,26,0,2;27.3139,33.7022,30,0,2;27.303,33.7142,30,0,2;29.216,32.6054,39,0,2;29.19,32.6002,46,0,2;29.1999,32.6003,52,0,2;29.2054,32.5901,62,0,2;29.2003,32.6046,33,0,2;29.2004,32.5875,79,0,2;29.2054,32.5844,95,0,2;29.2289,32.6003,98,0,2'.split(';').map(s=>s.split(',').map(Number)).map(r=>[r[0],r[1],r[2],r[3],["El-Zayt wind farm", "El-Zayt wind farm 2", "Obstacle", "Zafarana 1", "Zafarana 3", "Zafarana 7", "هرم خفرع"][r[4]]])){let d=1e9,x=0;for(const s of q){const k=gc(s.p,[la,lo]).nm;if(k<d){d=k;x=s.x}}if(d<=5)obs.push({x,top:known?h:h+500,known,name})}}catch(_){obs=null}
+if(agl&&!gf)return say('Terrain heights did not load, so a height above ground cannot be worked out. Try again, or enter feet MSL. / تعذّر تحميل التضاريس');
 const floor=ground==null?0:Math.ceil((ground+500)/100)*100;
 const fls=vfr?vfrLevels(mc,floor,ac.ceil*100,ac.heli):levels(mc,ac.ceil,G.nm,ac.heli),R=rank(H,pts,dep,rk,tas,fls.filter(f=>f*100>=floor));
 // level plan: three choices on the same wind, terrain and icing data
@@ -173,18 +179,19 @@ std=vfr?vfrLevels(m,fs,ac.ceil*100,ac.heli):levels(m,ac.ceil,G.nm,ac.heli),ok=st
 return {x0,x1,g,fs,m,std,name,cands:ok.length?ok:[Math.max(entered,fs/100)]}}),
 cost=(f,s)=>legsAt(f)?legsAt(f).reduce((t,l,k)=>mid_(k)>s.x0&&mid_(k)<s.x1?t+l.min*(1+(rk.heli?0:Math.max(0,ac.fl-f)/20*0.02)+(icing(l)?0.1:0)):t,0):Infinity,
 fixed=(m,x)=>{if(m==='auto')return null;const u=VX.filter(v=>v.x<=x+1&&(m==='both'||v.lv!=null)).pop();return u?u.lv:entered},
-PLANS=LMODES.map(([m,name])=>{const parts=planLevels(PARTS.map(s=>({...s,fl:fixed(m,s.x0)})),cost),L=legs(H,pts,dep,k=>flAt(parts,mid_(k)),tas);if(!L)return null;
+aglFL=(v,s)=>agl&&v!=null?Math.ceil(s.g/100+v):v,
+PLANS=LMODES.map(([m,name])=>{const parts=planLevels(PARTS.map(s=>({...s,fl:aglFL(fixed(m,s.x0),s)})),cost),L=legs(H,pts,dep,k=>flAt(parts,mid_(k)),tas);if(!L)return null;
 const steps=parts.reduce((o,s)=>{const l=o[o.length-1];if(l&&l.fl===s.fl)l.x1=s.x1;else o.push({x0:s.x0,x1:s.x1,fl:s.fl,name:s.name});return o},[]),low=[],rule=[],said=new Set();
 for(const s of parts){const f=s.fl,w=s.x0?` from ${esc(s.name)}`:'',bad=s.g!=null&&f*100<s.fs,key=`${f} ${bad}`;if(said.has(key))continue;said.add(key);
 if(bad)low.push(`${lvl(f)}${w} is less than 500 ft above the highest ground there (about ${s.g} ft). Plan at least ${s.fs} ft, or route around it.`);
 if(f>ac.ceil)rule.push(`${lvl(f)}${w} is above the ${ac.n} ceiling (${lvl(ac.ceil)}).`);
 else if(!vfr&&!s.std.includes(f))rule.push(`FL${pad(f)}${w} is not a standard IFR level for this direction and distance (magnetic course ${pad(Math.round(s.m))}°: ${s.m<180?'odd':'even'} levels).`);
-if(vfr&&f>30&&Math.round(f*100)%2000!==(s.m<180?1500:500))rule.push(`${lvl(f)}${w} does not follow the VFR cruising altitude rule for magnetic course ${pad(Math.round(s.m))}°.`)}
-return {m,name,parts,steps,L,min:L.reduce((t,l)=>t+l.min,0),ice:L.some(icing),low,rule,txt:steps.map((s,i)=>i?`${lvl(s.fl)} from ${esc(s.name)}`:lvl(s.fl)).join(', then ')}}),
+if(vfr&&f>30&&!(agl&&m!=='auto'&&agl<=3000)&&Math.round(f*100)%2000!==(s.m<180?1500:500))rule.push(`${lvl(f)}${w} does not follow the VFR cruising altitude rule for magnetic course ${pad(Math.round(s.m))}°.`)}
+return {m,name,parts,steps,L,min:L.reduce((t,l)=>t+l.min,0),ice:L.some(icing),low,rule,txt:agl&&m!=='auto'?`${[agl,...VX.filter(v=>v.lv!=null).map(v=>Math.round(v.lv*100))].map(h=>h.toLocaleString('en-GB')+' ft AGL').join(', then ')} (on the charts: ${[...new Set([Math.min(...steps.map(s=>s.fl)),Math.max(...steps.map(s=>s.fl))])].map(lvl).join(' to ')}, above the highest ground of each 25 NM stretch)`:steps.map((s,i)=>i?`${lvl(s.fl)} from ${esc(s.name)}`:lvl(s.fl)).join(', then ')}}),
 mine=PLANS[LMODES.findIndex(x=>x[0]===lmode)];
 if(!mine||!isFinite(mine.min))throw 'no usable wind data for this time or speed';
 // the level flown longest stands for the whole flight in charts and tables; the lowest one for terrain checks
-const req=[...mine.steps].sort((x,y)=>(y.x1-y.x0)-(x.x1-x.x0))[0].fl,loFt=Math.round(Math.min(...mine.steps.map(s=>s.fl))*100),stepped=mine.steps.length>1,planTxt=stepped?'the level profile shown':lvl(req);
+const req=[...mine.steps].sort((x,y)=>(y.x1-y.x0)-(x.x1-x.x0))[0].fl,loFt=Math.round(Math.min(...mine.steps.map(s=>s.fl))*100),stepped=mine.steps.length>1,planTxt=stepped?'the level profile shown':lvl(req);window.cruiseMSL=Math.round(req*100);
 const best=R[0],eta=new Date(+dep+mine.min*6e4),avg=k=>mine.L.reduce((s,l)=>s+l[k],0)/mine.L.length;
 const u=mine.L.reduce((s,l)=>s+l.spd*Math.sin(l.dir*Math.PI/180),0),v=mine.L.reduce((s,l)=>s+l.spd*Math.cos(l.dir*Math.PI/180),0),wdir=(Math.atan2(u,v)*180/Math.PI+360)%360,gs=pts.nm/mine.min*60;
 const wc=L=>{const h=L.reduce((s,l)=>s+l.head,0)/L.length;return `${h>=0?'headwind':'tailwind'} ${Math.abs(Math.round(h))} kt`};

@@ -48,11 +48,11 @@ const sample=(path,n)=>{const d=[0];for(let i=1;i<path.length;i++)d.push(d[i-1]+
 const nearby=line=>line.map((p,i)=>{const near=[p];for(const q of [line[i-1],line[i+1]])if(q)for(const k of [.17,.34,.5])near.push({lat:p.lat+(q.lat-p.lat)*k,lon:p.lon+(q.lon-p.lon)*k});return near});
 async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading… / جار التحميل';
  try{
- const vfr=val('rules')==='V',cruise=+val('fl')*(vfr?1:100),tas=+val('tas'),t=val('date')+'T'+val('time'),
+ const un=unit(),agl=un==='A'?+val('fl'):0,cruise=un==='F'?+val('fl')*100:agl?window.cruiseMSL||agl:+val('fl'),tas=+val('tas'),t=val('date')+'T'+val('time'),
   dep=val('tz')==='Z'?new Date(t+':00Z'):window.cairoToDate?cairoToDate(t):new Date(t+':00+02:00');
  const total=sample(route.path,2)[1].T,P=sample(route.path,Math.round(Math.min(18,Math.max(14,total/35))));
  // ponytail: straight climb and descent at about 3 NM per 1,000 ft, not the aircraft's real profile
- const ramp=Math.min(total*.4,cruise/1000*3);
+ const ramp=Math.min(total*.4,(agl||cruise)/1000*3);
  P.forEach(p=>{p.alt=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);p.time=new Date(+dep+p.s/tas*36e5)});
  const lev=Object.keys(HT).map(Number).sort((a,b)=>Math.abs(HT[a]-cruise)-Math.abs(HT[b]-cruise)),L=lev[0],L2=lev[1];
  const lats=P.map(p=>p.lat),lons=P.map(p=>p.lon),mx=Math.max((Math.max(...lons)-Math.min(...lons))*.15,1.2),my=Math.max((Math.max(...lats)-Math.min(...lats))*.15,1.2),
@@ -68,7 +68,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
   Z=gy.map(a=>{const c=[],row=gx.map(o=>{let m=-1e9,sum=0;for(let i=-2;i<3;i++)for(let j=-2;j<3;j++){const h=H(a+i*dy,o+j*dx);m=Math.max(m,h);sum+=h}if(m-sum/25<600)m=sum/25;c.push(m<=0&&!low(a,o)?-700:Math.max(0,m));return Math.max(0,m)});col.push(c);return row});
  const ground=p=>Math.max(0,fine(p.lat,p.lon)),CLEAR=500,
   // the level asked for, and the flyable profile over the ground
-  track=profile(line.map((p,i)=>{const g=Math.max(...around[i].map(ground)),want=cruise*Math.min(1,p.s/ramp,(total-p.s)/ramp);return {...p,g,want,low:p.s>5&&p.s<total-5&&want<g+CLEAR}}),CLEAR),
+  track=profile(line.map((p,i)=>{const g=Math.max(...around[i].map(ground)),want=(agl?g+agl:cruise)*Math.min(1,p.s/ramp,(total-p.s)/ramp);return {...p,g,want,low:p.s>5&&p.s<total-5&&want<g+CLEAR}}),CLEAR),
   peak=track.reduce((a,b)=>b.g>a.g?b:a),lows=[];
  track.forEach((p,i)=>{if(!p.low)return;const r=lows[lows.length-1];r&&r.i===i-1?(r.i=i,r.b=p.s):lows.push({i,a:p.s,b:p.s})});
  // compare the terrain data with published summit heights inside the map (fine tiles around each summit)
@@ -82,7 +82,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
     r={temp,low:v('cloud_cover_low'),mid:v('cloud_cover_mid'),high:v('cloud_cover_high'),rain:v('precipitation'),ts:v('weather_code')>=95,vis:v('visibility'),frz:frz==null?null:frz*3.281,gust:v('wind_gusts_10m'),wind:a};
    // indicators only: wind change with height, or strong gusts when flying low
    r.turb=!!(a&&b)&&Math.hypot(a[0]-b[0],a[1]-b[1])/(Math.abs(HT[L]-HT[L2])/1000)>=5||p.alt-p.g<5000&&r.gust>=30;
-   r.ice=temp<=0&&temp>=-20&&(p.alt<6500?r.low:p.alt<20000?r.mid:r.high)>=50&&Math.abs(p.alt-cruise)<1;
+   r.ice=temp<=0&&temp>=-20&&(p.alt<6500?r.low:p.alt<20000?r.mid:r.high)>=50&&(agl?p.s>=ramp&&p.s<=total-ramp:Math.abs(p.alt-cruise)<1);
    R[m]=r}
   return R});
  const show=async()=>{const sel=model.value,have=Object.keys(MODELS).filter(m=>M.every(R=>R[m]));
@@ -99,7 +99,7 @@ async function draw(){const me=++run;btn.disabled=true;msg.textContent='Loading�
  const wt=p=>p.spd==null?'—':String(Math.round(p.dir)).padStart(3,'0')+'/'+Math.round(p.spd),tip=p=>`${Math.round(p.s)} NM · ${p.time.toISOString().slice(11,16)}Z<br>${Math.round(p.alt).toLocaleString('en-GB')} ft · wind ${wt(p)} kt · ${Math.round(p.temp)}°C${p.ts?'<br>Thunderstorm':''}${p.turb?'<br>Turbulence possible':''}${p.ice?'<br>Icing possible':''}`;
  const s3=(name,pts,z,o)=>({type:'scatter3d',name,x:pts.map(p=>p.lon),y:pts.map(p=>p.lat),z:pts.map(z),...o});
  // height of the frame follows the flight level and the ground under the route and around it
- const top=Math.ceil(Math.max(cruise*1.25,peak.g*1.5,Math.max(...Z.map(r=>Math.max(...r)))*1.1,5000)/1000)*1000;
+ const top=Math.ceil(Math.max(cruise*1.25,(peak.g+agl)*1.3,peak.g*1.5,Math.max(...Z.map(r=>Math.max(...r)))*1.1,5000)/1000)*1000;
  // height is stretched so it can be seen, but only so far: about 25 times true shape at most
  const widthFt=(e-w)*Math.cos((s+n)/2*Math.PI/180)*364000,mult=tall||(cruise<=10000?2.5:1),zz=Math.min(.9,mult*Math.max(.07,Math.min(.35,18*1.4*top/widthFt))),stretch=Math.round(zz/top*widthFt/1.4);
  const data=[{type:'surface',x:gx,y:gy,z:Z,surfacecolor:col,customdata:Z,showscale:false,contours:{z:{show:true,start:2000,end:9000,size:2000,color:'rgba(40,25,10,.55)',width:1}},hovertemplate:'ground %{customdata:,.0f} ft<extra></extra>',cmin:-700,cmax:8000,
