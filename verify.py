@@ -98,10 +98,13 @@ def forecast(day):
 def main():
     today = dt.datetime.now(dt.timezone.utc).date()
     data = json.load(open('accuracy.json')) if os.path.exists('accuracy.json') else {'pending': {}, 'days': {}}
+    for d in [d for d in data['pending'] if d < str(today - dt.timedelta(days=2))]:
+        del data['pending'][d]  # too old: its reports are no longer in the feed
     done = [d for d in data['pending'] if d < str(today)]
     if done:
-        ids = ','.join(a[0] for a in airports())
-        seen = metars(get(f'https://aviationweather.gov/api/data/metar?format=raw&hours=72&ids={ids}'))
+        seen = {}
+        for a in airports():  # one at a time: the feed cuts off long answers
+            seen.update(metars(get(f'https://aviationweather.gov/api/data/metar?format=raw&hours=72&ids={a[0]}')))
         for d in done:
             s = score(data['pending'].pop(d), seen)
             if s['all']['wn']:
