@@ -17,7 +17,9 @@ function pfLimits(vis,wind,gust,ap,minv,maxw){const out=[];if(minv&&vis!=null&&v
  const w=Math.max(wind??0,gust??0);if(ap&&maxw&&w>maxw)out.push(`wind above your landing limit at ${ap}`);return out}
 // strongest wind or gust in a TAF's groups for one hour, null when the groups give none
 function pfTafWind(groups){const v=(groups||[]).flatMap(([,x])=>[...x.matchAll(/(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT/g)].map(m=>+(m[2]||m[1])));return v.length?Math.max(...v):null}
-if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits,pfTafWind};
+// metres per visibility unit
+const PFVU={m:1,km:1000,ft:.3048};
+if(typeof module!=='undefined')module.exports={pfDates,pfWind,pfMerge,pfLimits,pfTafWind,PFVU};
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
@@ -25,7 +27,7 @@ const box=document.createElement('details');box.id='prof';
 box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 <p><small>Saved on this device only: no password, nothing uploaded. Forecast points are sent to the free weather service. / يُحفظ على جهازك فقط</small></p>
 <label>Name / الاسم<input id="pn" autocomplete="off"></label><label>Aircraft / الطائرة<select id="pac">${AC.map(a=>`<option>${a.n}</option>`).join('')}</select></label>
-<label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly, metres / أقل رؤية للطيران<input type="number" id="pv" min="100" max="10000" step="100" placeholder="e.g. 5000"></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg"></p>
+<label>Fuel burn, lb/hr / استهلاك الوقود رطل في الساعة<input type="number" id="pbn" min="1"></label><label>Home airport, ICAO / المطار الأساسي<input id="ph" list="aps" autocomplete="off" placeholder="HECA"></label><label>Maximum wind to land, kt (with gusts) / أقصى رياح للهبوط<input type="number" id="pw" min="5" max="80" placeholder="e.g. 30"></label><label>Minimum visibility to fly / أقل رؤية للطيران<input type="number" id="pv" min="0" step="any"><select id="pvu" aria-label="Visibility unit / وحدة الرؤية"><option value="m">metres / متر</option><option value="km">km / كيلومتر</option><option value="ft">feet / قدم</option></select></label><button type="button" id="phm">📍 Home on the map</button> <button type="button" id="psave">Save profile / حفظ</button><p id="pmsg"></p>
 <div id="pmine" style="clear:both"></div>
 <details id="pnew"><summary>➕ Add routine flight / إضافة رحلة</summary>
 <label>Flight name / اسم الرحلة<input id="rn" autocomplete="off"></label>
@@ -38,13 +40,13 @@ box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 $('form').before(box);
 let home=P.home||null,pts=[];
 const typical=()=>toLb(BURN[$('pac').value]);
-$('pn').value=P.name||'';if(P.ac)$('pac').value=P.ac;$('pbn').value=P.burn||typical();$('pac').onchange=()=>$('pbn').value=typical();$('ph').value=home?home.id:'';$('pw').value=P.maxw||'';$('pv').value=P.minv||'';
+$('pn').value=P.name||'';if(P.ac)$('pac').value=P.ac;$('pbn').value=P.burn||typical();$('pac').onchange=()=>$('pbn').value=typical();$('ph').value=home?home.id:'';$('pw').value=P.maxw||'';$('pvu').value=P.vu||'m';$('pv').value=P.minv?+(P.minv/PFVU[$('pvu').value]).toFixed(1):'';
 const onMap=got=>pickPin({get value(){return ''},set value(v){const a=DB.ap[v];got({p:[a[3],a[4]]})}},'PIN4',$('from'));
 const label=p=>`${Math.abs(p[0]).toFixed(3)}${p[0]<0?'S':'N'} ${Math.abs(p[1]).toFixed(3)}${p[1]<0?'W':'E'}`;
 $('phm').onclick=()=>onMap(({p})=>{home={id:label(p),p};$('ph').value=home.id});
 $('psave').onclick=async()=>{await ready;const v=$('ph').value.trim();
  if(!home||v!==home.id){const c=code(v),a=DB.ap[c];if(!a||isPin(c))return $('pmsg').textContent='Choose a 4-letter airport from the list, or use the map.';home={id:c,p:[a[3],a[4]]}}
- Object.assign(P,{name:$('pn').value.trim(),ac:$('pac').value,home,burn:+$('pbn').value||typical(),maxw:+$('pw').value||0,minv:+$('pv').value||0});
+ Object.assign(P,{name:$('pn').value.trim(),ac:$('pac').value,home,burn:+$('pbn').value||typical(),maxw:+$('pw').value||0,minv:Math.round((+$('pv').value||0)*PFVU[$('pvu').value]),vu:$('pvu').value});
  $('pmsg').textContent=keep()?'Profile saved / تم الحفظ':'This browser does not allow saving.';draw();run()};
 const drawPts=()=>$('rpts').textContent=pts.map((x,i)=>`${i+1}. ${x.id}`).join(' → ')||'no points yet';
 const add=x=>{pts.push({id:x.id||label(x.p),p:x.p,ap:x.kind==='airport'});$('rp').value='';drawPts()};
