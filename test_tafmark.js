@@ -7,4 +7,6 @@ assert(left(at('2026-12-28T21:00Z'))===50);
 assert(at('2026-12-28T21:00Z').includes('your arrival time, 23:00'));
 assert(!at('2026-12-30T00:00Z').includes('#c0392b'));
 assert(viz(null,taf,false,now).includes('Red line = now'));
+const paris=viz(null,taf,false,now,{t:new Date('2026-12-28T23:40Z'),en:'arrival',ar:'x',tz:'Europe/Paris',place:'France'});
+assert(paris.includes('local time in France')&&paris.includes('00:40 local in France (2340Z)'));
 console.log('taf mark ok');

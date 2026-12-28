@@ -56,6 +56,7 @@ for f in json.load(open('land.geojson'))['features']:
             q=[round(x,1),round(y,1)]
             if not out or abs(q[0]-out[-1][0])+abs(q[1]-out[-1][1])>=0.25: out.append(q)
         if len(out)>5: LAND.append(out)
+NV['HECA']=[x for x in NV.get('HECA',[]) if x[0] not in ('NDB ALI','NDB MKT')]  # withdrawn 24 Dec 2026 (AIRAC 05/26)
 json.dump({'ap':AP,'rw':RW,'fq':FQ,'nv':NV,'vor':VOR,'land':LAND,'hp':HP},open('fldata.json','w'),separators=(',',':'),ensure_ascii=False)
 assert set(EG)<=set(AP),set(EG)-set(AP)
 assert all(i in EG for i in AP if i.startswith('HE'))

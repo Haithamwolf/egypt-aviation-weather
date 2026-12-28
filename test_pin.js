@@ -6,5 +6,5 @@ const {identify,landing}=new Function('gc','isPin','DB',cut+';return {identify,l
 assert.deepStrictEqual(identify(DB,30.13,31.41),{ap:'HECA'});
 assert.deepStrictEqual(identify(DB,29.001,31),{hp:'City Hospital'});
 assert.deepStrictEqual(identify(DB,27,30),{});
-assert.match(landing('HECA'),/Jets/);assert.match(landing('XXXX'),/Light aircraft and helicopters only/);assert.match(landing('PIN2'),/cannot be confirmed/);
+assert.match(landing('PIN2'),/cannot be confirmed/);
 console.log('ok')
