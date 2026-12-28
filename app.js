@@ -56,8 +56,8 @@
 <p>Saves the app, reports, NOTAMs, the Egypt forecast and terrain on this phone, about 15 MB. Do it shortly before a flight. / نزّل قبل الرحلة بوقت قصير</p>
 <button type="button" style="${btn}">Download for offline use / تنزيل</button><p role="status" style="font-weight:700"></p>
 <p><small>Offline, saved reports and NOTAMs are used for 12 hours and the forecast for 36 hours, always marked NOT LIVE. Satellite pictures and street maps are not saved.</small></p>`);
-  // at the top, open: it was folded near the bottom of the page and could not be found
-  pack.id = 'offline'; pack.open = true;
+  // at the top but folded, so the 10-day forecast stays first
+  pack.id = 'offline'; pack.open = location.hash === '#offline';
   const top = document.querySelector('a[href="flight.html"]')?.parentElement;
   top ? top.after(pack) : at.before(pack);
   if (location.hash === '#offline') pack.scrollIntoView();
