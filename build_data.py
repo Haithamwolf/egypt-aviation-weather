@@ -42,6 +42,11 @@ FQ={}
 for x in rd('airport-frequencies.csv'):
     i=x['airport_ident']
     if i in keep and float(x['frequency_mhz'] or 0)<=137 and x['type'] in('ATIS','TWR','APP','GND','DEP','CLD','DEL','ARR','RDO','INFO','AFIS'): FQ.setdefault(i,[]).append([x['type'],x['frequency_mhz']+' MHz'])
+# civil helipads for pinned points: allowlist of civil names, never military/government ones
+HCIV=re.compile(r'hospital|medical|clinic|hotel|resort|universit|platform|petrol|oil|marina|stadium|water|pump',re.I)
+HMIL=re.compile(r'milit|armed|naval|navy|army|air ?force|air ?base|defen|guard|police|royal|palace|embassy|ministry|barracks|armou?red|\bbase\b|\bRAF\b|nato',re.I)
+HP=[[a['name'],round(float(a['latitude_deg']),4),round(float(a['longitude_deg']),4)] for a in rows if a['type']=='heliport' and a['iso_country'] in 'EG SA AE JO KW QA OM BH LB CY GR TR IQ SD LY'.split() and HCIV.search(a['name']) and not HMIL.search(a['name'])]
+assert HP and not any(HMIL.search(h[0]) for h in HP)
 LAND=[]
 for f in json.load(open('land.geojson'))['features']:
     g=f['geometry'];polys=g['coordinates'] if g['type']=='MultiPolygon' else [g['coordinates']]
@@ -51,7 +56,7 @@ for f in json.load(open('land.geojson'))['features']:
             q=[round(x,1),round(y,1)]
             if not out or abs(q[0]-out[-1][0])+abs(q[1]-out[-1][1])>=0.25: out.append(q)
         if len(out)>5: LAND.append(out)
-json.dump({'ap':AP,'rw':RW,'fq':FQ,'nv':NV,'vor':VOR,'land':LAND},open('fldata.json','w'),separators=(',',':'),ensure_ascii=False)
+json.dump({'ap':AP,'rw':RW,'fq':FQ,'nv':NV,'vor':VOR,'land':LAND,'hp':HP},open('fldata.json','w'),separators=(',',':'),ensure_ascii=False)
 assert set(EG)<=set(AP),set(EG)-set(AP)
 assert all(i in EG for i in AP if i.startswith('HE'))
 print(len(AP),len(RW),len(VOR),len(LAND),'LFPB' in AP,'KJFK' in AP,AP['KJFK'],AP['HECA'])

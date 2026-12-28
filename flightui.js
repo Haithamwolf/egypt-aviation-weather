@@ -31,10 +31,20 @@ const fill=()=>{const a=AC[$('ac').value];$('tas').value=a.tas;$('burn').value=t
 {const n=new Date(Date.now()+36e5).toISOString();$('date').value=n.slice(0,10);$('time').value=n.slice(11,16)}
 const isPin=id=>/^PIN[1-4]$/.test(id);
 const leaflet=()=>window.L?Promise.resolve():new Promise((ok,no)=>{const u='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.',c=document.createElement('link'),j=document.createElement('script');c.rel='stylesheet';c.href=u+'css';j.src=u+'js';j.onload=ok;j.onerror=()=>{j.remove();no()};document.head.append(c,j)});
-async function setPin(id,lat,lon){const [,a]=Object.entries(DB.ap).filter(([i])=>!isPin(i)).map(([i,b])=>[gc([lat,lon],[b[3],b[4]]).nm,b]).sort((x,y)=>x[0]-y[0])[0];
+// what is at a pinned point: {ap:ICAO}, {hp:name} or {}
+function identify(db,lat,lon){const near=l=>l.map(([k,y,x])=>[gc([lat,lon],[y,x]).nm,k]).sort((p,q)=>p[0]-q[0])[0]||[1e9];
+const a=near(Object.entries(db.ap).filter(([i])=>!isPin(i)).map(([i,b])=>[i,b[3],b[4]])),h=near(db.hp||[]);
+return h[0]<=.5&&h[0]<a[0]&&a[0]>1?{hp:h[1]}:a[0]<=2?{ap:a[1]}:h[0]<=1?{hp:h[1]}:{}}
+// rough guide by runway length only
+function landing(id){const a=DB.ap[id],L=a[7];
+if(isPin(id))return a[8]?`Civil helipad: <b>helicopters only</b>. Permission, pad size and load limit are not checked.`:'<mark>No airport or civil helipad in our list at this point: landing cannot be confirmed.</mark> Not for aeroplanes; a helicopter needs permission and a site survey.';
+return !L?'Runway length is not in the database: check the AIP.':(L>=6000?'Jets and transports, turboprops, light aircraft and helicopters.':L>=3000?'Turboprops, light aircraft and helicopters; a jet needs a performance check first.':'Light aircraft and helicopters only.')+' <small>Rough guide by runway length only: check aircraft performance, runway width, surface and strength.</small>'}
+async function setPin(id,lat,lon){const what=identify(DB,lat,lon);
+if(what.ap&&(id==='PIN1'||id==='PIN2'))return what.ap;
+const [,a]=Object.entries(DB.ap).filter(([i])=>!isPin(i)).map(([i,b])=>[gc([lat,lon],[b[3],b[4]]).nm,b]).sort((x,y)=>x[0]-y[0])[0];
 const m=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`).then(r=>r.json()).then(d=>d.elevation[0]).catch(()=>null);
 const where=`${Math.abs(lat).toFixed(4)}${lat<0?'S':'N'} ${Math.abs(lon).toFixed(4)}${lon<0?'W':'E'}`;
-DB.ap[id]=[`Pinned point ${where}`,`Pin ${where}`,a[2],+lat.toFixed(4),+lon.toFixed(4),m==null?'–':Math.round(m*3.2808),a[6],0]}
+DB.ap[id]=[what.hp?`${what.hp} (helipad)`:`Pinned point ${where}`,`Pin ${where}`,a[2],+lat.toFixed(4),+lon.toFixed(4),m==null?'–':Math.round(m*3.2808),a[6],0,what.hp||''];return id}
 async function pickPin(field,id,around){try{await ready;await leaflet()}catch(_){alert('Map could not be loaded / تعذّر تحميل الخريطة');return}
 const d=document.createElement('dialog');d.style.cssText='width:96vw;max-width:720px;padding:8px;box-sizing:border-box;background:#14243d;color:#fff';
 d.innerHTML='<style>.leaflet-control{color:#000}.leaflet-control input{width:auto;margin:0 4px}.leaflet-control label{display:flex;margin:2px 0}</style><p>Tap the map to drop a pin / اضغط على الخريطة لتحديد النقطة</p><div style="height:65vh;direction:ltr"></div><p><button type="button">My location / موقعي الحالي</button> <button type="button" disabled>Use this point / استخدم النقطة</button> <button type="button">Cancel / إلغاء</button></p>';
@@ -45,7 +55,7 @@ let at,mark;const drop=p=>{at=p.wrap();if(mark)mark.setLatLng(p);else mark=L.cir
 here.onclick=()=>{const fail=()=>{here.disabled=false;alert('Location not available. Allow location for this page, or tap the map. / تعذّر تحديد الموقع')};if(!navigator.geolocation)return fail();here.disabled=true;
 navigator.geolocation.getCurrentPosition(g=>{if(!d.isConnected)return;here.disabled=false;const p=L.latLng(g.coords.latitude,g.coords.longitude);map.setView(p,14);drop(p)},fail,{enableHighAccuracy:true,timeout:15000})};
 const close=()=>{map.remove();d.remove()};no.onclick=close;d.oncancel=close;
-use.onclick=async()=>{use.disabled=true;await setPin(id,at.lat,at.lng);field.value=id;close()}}
+use.onclick=async()=>{use.disabled=true;const r=await setPin(id,at.lat,at.lng);field.value=r;close();if(r!==id)alert(`This point is at ${DB.ap[r][0]} (${r}): the airport is used. / النقطة داخل مطار ${r}`)}}
 for(const [f,id] of [['from','PIN1'],['to','PIN2']]){const i=$(f),w=document.createElement('span'),b=document.createElement('button');w.style.cssText='display:flex;gap:6px';b.type='button';b.textContent='📍';b.title='Pick on the map / اختر من الخريطة';b.setAttribute('aria-label',b.title);b.style.cssText='float:none;font-size:20px;min-width:52px;margin:0';b.onclick=()=>pickPin(i,id);i.before(w);w.append(i,b)}
 const table=(rows,head)=>`<div class="scroll"><table>${head?`<tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`:''}${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const link=(u,t)=>`<a target="_blank" rel="noopener" href="${u}">${t}</a>`;
@@ -91,7 +101,7 @@ function station(id,H,when,role,rep){const i=hourIndex(H.time,when),v=k=>H[k][i]
 const hz=[wx>=95&&'Thunderstorm',(wx==45||wx==48)&&'Fog',vis!=null&&vis<5000&&'Low visibility',v('wind_gusts_10m')>25&&'Strong gusts',v('temperature_2m')>=40&&'High temperature, check take-off performance'].filter(Boolean),w=[v('wind_direction_10m'),v('wind_speed_10m'),v('wind_gusts_10m')];
 let rw=RW[id]?rwyBox(id,[[role,w]],'en'):'<p>No runway data.</p>';if(role!=='Departure')rw=rw.replace(/Take-off direction|take-off direction/g,'landing direction').replace(/Take-off/g,'Landing').replace(/Take off into/g,'Land into');
 const [metar,taf]=rep,mk=t=>t.split(/(\s+)/).map(k=>bad(k)?`<mark>${esc(k)}</mark>`:esc(k)).join(''),at=taf?tafAt(taf,when):null,now=`<p style="border:2px solid #14243d;border-radius:8px;padding:6px"><b>TAF at your ${role==='Departure'?'take-off':'arrival'} time ${zulu(when)}:</b><br>${!taf?'No TAF received.':!at?'<mark>This TAF does not cover that time: get a newer one.</mark>':at.map(([l,t])=>`${l}: ${mk(t)}`).join('<br>')}</p>`;
-return `<div class="ap"><h3>${role}: ${esc(a[0])} (${id})</h3><p>${esc(a[1])}, ${esc(a[2])} · elevation ${a[5]} ft · longest runway ${a[7]?a[7]+' ft':'–'}</p>
+return `<div class="ap"><h3>${role}: ${esc(a[0])} (${id})</h3><p>${esc(a[1])}, ${esc(a[2])} · elevation ${a[5]} ft · longest runway ${a[7]?a[7]+' ft':'–'}</p><p><b>What can land here / الطائرات التي يمكنها الهبوط:</b> ${landing(id)}</p>
 ${now}${window.wxViz?wxViz(metar,taf,false,undefined,role==='Departure'?{t:when,en:'take-off',ar:'الإقلاع'}:{t:when,en:'arrival',ar:'الوصول'}):''}<h4>METAR (now, not your flight time)</h4>${metar?`<pre>${mk(metar)}</pre>${plainRep(metar)}`:'<p>No current METAR received.</p>'}<h4>TAF</h4>${taf?`<pre>${mk(taf)}</pre>${plainRep(taf)}`:isPin(id)?'<p>A pinned point has no METAR or TAF: use the model forecast below.</p>':`<p>No TAF received here. ${link(`https://aviationweather.gov/data/metar/?ids=${id}&taf=true`,'Open the official TAF')}</p>`}
 <h4>Forecast at ${day(when)} ${zulu(when)} ${chip(col)} <small>model estimate</small></h4>${table([['Wind',`${pad(w[0])}°T ${Math.round(w[1])} kt, gust ${Math.round(w[2])}`],['Visibility',vis==null?'–':vis>=10000?'10+ km':(vis/1000).toFixed(1)+' km'],['Low cloud',`${low}%${base!=null?`, base about ${Math.round(base/100)*100} ft`:''}`],['Temperature / dew point',`${Math.round(v('temperature_2m'))}° / ${Math.round(v('dew_point_2m'))}°`],['QNH',Math.round(v('pressure_msl'))+' hPa']])}${hz.length?`<p>⚠ ${hz.join(' · ')}</p>`:''}${rw}
 ${DB.fq[id]||DB.nv[id]?`<h4>Radio and navaids</h4>${table([...(DB.fq[id]||[]),...(DB.nv[id]||[])])}<p><small>Public database, verify against the AIP.</small></p>`:''}</div>`}

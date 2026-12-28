@@ -46,6 +46,6 @@ const levelMode=()=>document.querySelector('[name=lmode]:checked').value;
   const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='float:none;margin:3px;min-height:40px';row.append(b);
   b.onclick=async()=>{if(!pin){W={};return save()}
    const at=W[pick.value];if(!at){note.textContent='Choose a name from the list / اختر اسمًا من القائمة';return}
-   await ready;if(pin==='via')addPoint({id:pick.value,p:at,kind:'saved'});else{await setPin(pin,...at);DB.ap[pin][0]=DB.ap[pin][1]=pick.value;const x=$(field);x.value=pin;x.dispatchEvent(new Event('change'))}
+   await ready;if(pin==='via')addPoint({id:pick.value,p:at,kind:'saved'});else{const r=await setPin(pin,...at);if(r===pin)DB.ap[pin][0]=DB.ap[pin][1]=pick.value;const x=$(field);x.value=r;x.dispatchEvent(new Event('change'))}
    note.textContent=`${pick.value}: ${label}`}}
  show()}
