@@ -51,14 +51,18 @@
   }
 
   // ---- offline download ----
-  if (!('serviceWorker' in navigator)) return;
   const RAW = 'https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/';
   const pack = make(`<summary><b>⬇ Offline data / بيانات بدون إنترنت</b></summary>
 <p>Saves the app, reports, NOTAMs, the Egypt forecast and terrain on this phone, about 15 MB. Do it shortly before a flight. / نزّل قبل الرحلة بوقت قصير</p>
 <button type="button" style="${btn}">Download for offline use / تنزيل</button><p role="status" style="font-weight:700"></p>
 <p><small>Offline, saved reports and NOTAMs are used for 12 hours and the forecast for 36 hours, always marked NOT LIVE. Satellite pictures and street maps are not saved.</small></p>`);
-  at.before(pack);
+  // at the top, open: it was folded near the bottom of the page and could not be found
+  pack.id = 'offline'; pack.open = true;
+  const top = document.querySelector('a[href="flight.html"]')?.parentElement;
+  top ? top.after(pack) : at.before(pack);
+  if (location.hash === '#offline') pack.scrollIntoView();
   const status = pack.querySelector('[role=status]'), go = pack.querySelector('button');
+  if (!('serviceWorker' in navigator)) { go.disabled = true; status.textContent = 'This browser cannot save offline. Open the page in Chrome or Safari. / افتح الصفحة في كروم أو سفاري'; return; }
   try { const t = localStorage.getItem('packAt'); if (t) status.textContent = 'Last download: ' + t; } catch (_) {}
   go.onclick = async () => {
     go.disabled = true;

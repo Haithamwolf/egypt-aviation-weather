@@ -32,6 +32,7 @@ fieldset label:has(:checked){border-color:var(--cy)!important;background:#0b3d63
 /* day: sun.js adds .day between sunrise and sunset */
 html.day{color-scheme:light;--bg:#eef2f8;--card:#fff;--card2:#e6edf7;--line:#c3d0e3;--ink:#0d1b30;--mute:#4a5d7a;--cy:#0a5cab;--mg:#c2187a}
 .day body{background:linear-gradient(180deg,#cfe3fa,var(--bg) 420px) no-repeat}
+.day #trend [fill="#ffd34d"]{fill:#8a5a00}.day #trend [stroke="#ffd34d"]{stroke:#b57700}
 .day input,.day select,.day textarea{background:#fff}.day pre{background:#f3f5f8;color:#14243d}
 .day .box{background:var(--card)!important}.day .box,.day details{box-shadow:0 2px 8px #1b2c4a1f}.day fieldset label:has(:checked){background:#cfe6ff}
 .day #satbox,.day #fly3d{background:var(--card)}.day #satbox,.day #satbox h3,.day #satbox small,.day #fly3d,.day #fly3d h3,.day #fly3d h4,.day #fly3d label,.day #fly3d p,.day #fly3d li,.day #fly3d small{color:var(--ink)!important}

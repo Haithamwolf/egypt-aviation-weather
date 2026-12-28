@@ -40,9 +40,12 @@ async function load(){if(data&&Date.now()-got<3*36e5)return draw();msg.textConte
   const t=d[0].hourly.time.map(s=>new Date(s+'Z')),n=Math.max(t.findIndex(x=>x>=Date.now()-18e5),0);
   sel.innerHTML=[0,6,12,18,24,36,48].filter(k=>n+k<t.length).map(k=>`<option value="${n+k}">${k?'+'+k+' h':'Now / الآن'} · ${t[n+k].toLocaleString('en-GB',{timeZone:'Africa/Cairo',weekday:'short',hour:'2-digit',minute:'2-digit'})}</option>`).join('');
   draw()}catch(e){msg.textContent='Pressure chart could not be loaded. Close and open again later. / تعذر تحميل خريطة الضغط'}}
-box.addEventListener('toggle',()=>{if(!box.open)return;if(typeof L=='undefined'){msg.textContent='Map library not loaded.';return}
+// open like the other charts; data is asked for only when the chart scrolls into view (it is 156 points)
+let busy=false;
+async function show(){if(busy)return;if(typeof L=='undefined'){msg.textContent='Map library not loaded.';return}
  if(!map){map=L.map(div,{scrollWheelZoom:false}).setView([28,31],4);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Map © Esri · Pressure: Open-Meteo'}).addTo(map);layer=L.layerGroup().addTo(map)}
- map.invalidateSize();load()});
+ busy=true;map.invalidateSize();await load();busy=false}
 sel.onchange=draw;
-document.getElementById('charts').after(box);
+document.getElementById('charts').after(box);box.open=true;
+new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))show()},{rootMargin:'300px'}).observe(div);
 })();

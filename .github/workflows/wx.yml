@@ -7,7 +7,7 @@ on:
     paths: [build_wx.py, .github/workflows/wx.yml]
 permissions:
   contents: write
-concurrency: { group: wx, cancel-in-progress: true }
+concurrency: { group: wx, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest

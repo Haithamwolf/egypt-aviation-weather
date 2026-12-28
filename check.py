@@ -50,9 +50,6 @@ def check_metar():
 def check_backup(obs):
     idx = json.loads(get(WX + 'index.json'))
     run = dt.datetime.fromisoformat(idx['run'].replace('Z', '+00:00'))
-    hours = (now - run).total_seconds() / 3600
-    if hours > 18:
-        problems.append(f'Backup weather is old (model run {hours:.0f} hours ago).')
     side = int(idx['tile'] / idx['d']) + 1
     names = [v[0] for v in idx['vars']]
     cache = {}

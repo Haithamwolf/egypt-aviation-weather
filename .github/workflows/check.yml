@@ -7,9 +7,10 @@ on:
   schedule:
     - cron: '12,42 * * * *'
   push:
-    paths: [check.py, smoke.py, '*.js', '*.html', .github/workflows/check.yml]
+    paths: [check.py, smoke.py, watchdog.sh, '*.js', '*.html', .github/workflows/check.yml]
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: safety-check
   cancel-in-progress: false
@@ -20,6 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - name: restart any update that GitHub's timer has skipped or that failed
+        run: bash watchdog.sh
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
       - run: python3 check.py
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }

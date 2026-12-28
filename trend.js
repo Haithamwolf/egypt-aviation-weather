@@ -14,24 +14,24 @@ const readout=i=>{at=i;const o=D.time[i];
  const c=svg.querySelector('.cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.style.display=''};
 function draw(){const n=D.time.length;let body='',axis='';
  D.time.forEach((t,i)=>{const hr=+t.slice(11,13);if(hr%6)return;
-  body+=`<line x1="${x(i)}" x2="${x(i)}" y1="14" y2="${H-36}" stroke="#fff" opacity="${hr?.07:.3}"/><text x="${x(i)}" y="${H-8}" font-size="11" fill="#b9c8e0" text-anchor="middle">${String(hr).padStart(2,'0')}</text>`;
-  if(!hr)body+=`<text x="${x(i)+4}" y="${H-24}" font-size="12" font-weight="700" fill="#fff">${day(t)}</text>`});
+  body+=`<line x1="${x(i)}" x2="${x(i)}" y1="14" y2="${H-36}" stroke="currentColor" opacity="${hr?.07:.3}"/><text x="${x(i)}" y="${H-8}" font-size="11" fill="currentColor" text-anchor="middle">${String(hr).padStart(2,'0')}</text>`;
+  if(!hr)body+=`<text x="${x(i)+4}" y="${H-24}" font-size="12" font-weight="700" fill="currentColor">${day(t)}</text>`});
  // past 7 days the visibility forecast comes from GFS alone
  if(n>168)body+=`<rect x="${x(168)}" y="6" width="${x(n-1)-x(168)}" height="${PH+16}" fill="#ffd34d" opacity=".13"/><text x="${x(168)+6}" y="${PH+14}" font-size="12" fill="#ffd34d">${ar()?'الأيام ٨–١٠: استرشادية فقط للرؤية':'Days 8–10: visibility is outlook only'}</text>`;
  PANELS.forEach(([en,a,u,S,lo,hi,warn=[],bars],k)=>{const all=S.flatMap(([f])=>D[f]).filter(v=>v!=null),top0=k*(PH+GAP)+20;
   let min=lo??Math.floor(Math.min(...all)-1),max=hi??Math.ceil(Math.max(...all,...warn,min+1)+(Math.max(...all,...warn)-min)*.05);if(!all.length){min=0;max=1}
   const y=v=>top0+PH-(v-min)/(max-min)*PH;
   if(!all.length)body+=`<text x="8" y="${top0+PH/3}" font-size="13" fill="#ffd34d">${ar()?'غير متاح من النموذج الآن: انظر METAR وTAF أسفل الرسم':'No visibility forecast for this time: see METAR and TAF below the graphs'}</text>`;
-  for(const v of [min,(min+max)/2,max]){body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#fff" opacity=".12"/>`;axis+=`<text x="40" y="${y(v)+4}" font-size="11" fill="#dfe8f5" text-anchor="end">${fmt(v)}</text>`}
+  for(const v of [min,(min+max)/2,max]){body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/>`;axis+=`<text x="40" y="${y(v)+4}" font-size="11" fill="currentColor" text-anchor="end">${fmt(v)}</text>`}
   for(const v of warn)if(v<max)body+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#ffd34d" stroke-dasharray="4 4"/><text x="4" y="${y(v)-3}" font-size="10" fill="#ffd34d">${v} ${u}</text>`;
-  axis+=`<text x="2" y="${top0-6}" font-size="11" font-weight="700" fill="#fff">${u}</text>`;
+  axis+=`<text x="2" y="${top0-6}" font-size="11" font-weight="700" fill="currentColor">${u}</text>`;
   S.forEach(([f,c],j)=>{if(bars){D[f].forEach((v,i)=>{if(v>0)body+=`<rect x="${x(i)-2}" y="${y(v)}" width="4" height="${y(0)-y(v)}" fill="${c}"/>`});return}
    let d='',pen=false;D[f].forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
    body+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2"${j?' stroke-dasharray="6 3"':''}/>`});
   // panel name and legend
-  body+=`<text x="8" y="${top0-6}" font-size="12" font-weight="700" fill="#fff">${ar()?a:en}</text>`+(S.length>1?S.map(([,c,se,sa],j)=>`<rect x="${140+j*70}" y="${top0-13}" width="14" height="4" fill="${c}"/><text x="${158+j*70}" y="${top0-6}" font-size="11" fill="#dfe8f5">${ar()?sa:se}</text>`).join(''):'')});
+  body+=`<text x="8" y="${top0-6}" font-size="12" font-weight="700" fill="currentColor">${ar()?a:en}</text>`+(S.length>1?S.map(([,c,se,sa],j)=>`<rect x="${140+j*70}" y="${top0-13}" width="14" height="4" fill="${c}"/><text x="${158+j*70}" y="${top0-6}" font-size="11" fill="currentColor">${ar()?sa:se}</text>`).join(''):'')});
  svg.setAttribute('width',W);svg.setAttribute('height',H);ys.setAttribute('height',H);ys.innerHTML=axis;
- svg.innerHTML=body+`<line class="cur" y1="14" y2="${H-36}" stroke="#fff" stroke-width="1.5" style="display:none"/>`;
+ svg.innerHTML=body+`<line class="cur" y1="14" y2="${H-36}" stroke="currentColor" stroke-width="1.5" style="display:none"/>`;
  const t=new Date(Date.now()+new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',timeZoneName:'shortOffset'}).formatToParts().find(p=>p.type==='timeZoneName').value.slice(3)*36e5).toISOString().slice(0,13);
  readout(at<0?Math.max(0,D.time.findIndex(v=>v.startsWith(t))):Math.min(at,n-1))}
 const labels=()=>{h.textContent=ar()?'رسم بياني لتوقعات 10 أيام':'10-day forecast graphs';
