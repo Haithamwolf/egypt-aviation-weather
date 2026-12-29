@@ -26,7 +26,7 @@ with sync_playwright() as p:
 
     def home():
         page.goto(SITE + 'index.html', wait_until='domcontentloaded')
-        page.wait_for_selector('#list details.apc', state='attached', timeout=60000)
+        page.wait_for_selector('#list .apc', state='attached', timeout=60000)
         page.wait_for_function("/\\d/.test(document.querySelector('#trend .now')?.innerText||'')", timeout=90000)
         page.wait_for_function("document.querySelectorAll('.d10 button').length>=10", timeout=90000)
         missing = page.evaluate("""async()=>{const j=await(await fetch('https://api.open-meteo.com/v1/forecast?latitude=30.112&longitude=31.397&hourly=visibility,wind_speed_10m,temperature_2m&forecast_days=6&timezone=GMT')).json();

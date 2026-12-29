@@ -7,11 +7,12 @@ button,a{color:#9cf}button{background:none;border:1px solid #9cf;border-radius:6
 details{background:#14305a;border-radius:8px;margin:8px 0;padding:10px}b.s{float:inline-end;border-radius:6px;padding:0 8px;color:#000}
 .r{background:#ff7a70}.y{background:#ffd34d}.g{background:#6fdc8c}.n{background:#bbb}
 table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;border-bottom:1px solid #345;text-align:start}
-.box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}details.apc{background:var(--card,#14305a);border-inline-start:6px solid;border-radius:12px;padding:9px 12px;margin:7px 0}.apc summary{display:flex;gap:10px;align-items:center;list-style:none}.apc summary::-webkit-details-marker{display:none}.apc summary>i{width:13px;height:13px;border-radius:50%;flex:none;border:1px solid #0006}.apc summary>div{flex:1;min-width:0}.apc summary p{margin:2px 0;font-size:14px}.apc em{display:block;font-style:normal;font-size:14px;color:#ffd27a}.day .apc em{color:#8a4b00}.apc summary b+span{font-size:12px;opacity:.75}.apc summary u{text-decoration:none;font-size:20px;opacity:.6}.apc[open]>summary u{transform:rotate(180deg)}
+.box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}.apc{display:flex;gap:10px;align-items:center;background:var(--card,#14305a);color:inherit;text-decoration:none;border-inline-start:6px solid;border-radius:12px;padding:9px 12px;margin:7px 0;box-shadow:0 2px 8px #0003}.apc>i{width:13px;height:13px;border-radius:50%;flex:none;border:1px solid #0006}.apc>div{flex:1;min-width:0}.apc p{margin:2px 0;font-size:14px}.apc em{display:block;font-style:normal;font-size:14px;color:#ffd27a}.day .apc em{color:#8a4b00}.apc b+span{font-size:12px;opacity:.75}.apc u{text-decoration:none;font-size:22px;opacity:.6}
+.rep{width:min(720px,100%);max-width:96vw;max-height:88vh;box-sizing:border-box;border:1px solid var(--line,#456);border-radius:14px;padding:12px;background:var(--card,#14305a);color:var(--ink,#fff);overscroll-behavior:contain}.rep::backdrop{background:#000a}.rep form{position:sticky;top:0;text-align:end;z-index:2}
 #bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--bg,#0b1f3a);z-index:2000;max-width:760px;margin:auto}#bar a{flex:1;text-align:center;font-size:12px;font-weight:700;background:var(--card2,#1d4280);border-radius:10px;padding:8px 2px;text-decoration:none}body{padding-bottom:80px}
 pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
 </style><link rel="stylesheet" href="theme.css?db73f27e"><script src="sun.js?c241aba7"></script>
-<button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><h2 id="h" style="clear:both"></h2><p id="legend"></p><div id="list"></div><p style="clear:both;margin:0;padding-top:8px"><a class="cta" href="flight.html" style="display:block;text-align:center;border:1px solid #9cf;border-radius:8px;padding:12px">✈ Flight folder, full briefing / ملف الرحلة</a></p><p id="by"></p><div id="days" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small>
+<button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><h2 id="h" style="clear:both"></h2><div id="days" class="box"></div><p id="legend"></p><div id="list"></div><p style="clear:both;margin:0;padding-top:8px"><a class="cta" href="flight.html" style="display:block;text-align:center;border:1px solid #9cf;border-radius:8px;padding:12px">✈ Flight folder, full briefing / ملف الرحلة</a></p><p id="by"></p><div id="why" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" style="display:none" title="Windy map"></iframe>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==" crossorigin="anonymous"><script src="om.js?a4bace48"></script><script src="wxviz.js?de00c423"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==" crossorigin="anonymous"></script>
@@ -204,10 +205,11 @@ function windy(layer){$('map').style.display='';$('map').src='https://embed.wind
 function render(){const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';
  $('lang').textContent=lang=='en'?'العربية':'English';$('h').textContent=t.h;$('note').textContent=t.note;$('mapt').textContent=t.mapt;
  $('upd').textContent=stamp?t.upd+': '+stamp.toLocaleString(lang=='ar'?'ar-EG':'en-GB',{timeZone:'Africa/Cairo'})+' LT':'';
- const open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
+ const open=[...document.querySelectorAll('details[open]')].map(e=>e.id),shown=document.querySelector('dialog.rep[open]')?.id;
  const levels=[],tiles=[];train=[];
  const W10=A.map((a,i)=>{const h=F&&F[i]?.hourly;if(h&&DD?.[i]?.hourly){const x=DD[i].hourly,m=new Map(x.time.map((t,k)=>[t,x.dust[k]]));h.dust=h.time.map(t=>m.get(t))}return h?.precipitation?windowsOf(h,Math.max(h.time.findIndex(t=>t>=F[i].current.time),0)):null});
  $('days').innerHTML=W10.some(Boolean)?winSummary(A.map((a,i)=>[a[lang=='ar'?2:1],W10[i]]),lang,[...new Set((F.find(f=>f?.hourly)?.hourly.time||[]).filter((t,k,a)=>t.slice(0,10)>=F.find(f=>f?.current).current.time.slice(0,10)).map(t=>t.slice(0,10)))].slice(0,10)):'';
+ $('why').replaceChildren(...[...$('days').children].slice(3));
  const ovl=[];
  const body=A.map((a,i)=>{const f=F&&F[i],o=O[a[0]],ok=o&&fresh(o.obs);
   let rows='',model=null;
@@ -244,19 +246,20 @@ dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب
   const line=obs?[wn&&`${ar?'الرياح':'Wind'} <span dir="ltr">${wn[0]==null?'VRB':String(wn[0]).padStart(3,'0')+'°'} ${wn[1]}${wn[2]?'G'+wn[2]:''} kt</span>`,vm!=null&&`${t.vis} ${km(+vm)} ${ar?'كم':'km'}`,cl!=null&&cl<=1500&&`${ar?'سحب':'cloud'} ${cl} ft`,`<span dir="ltr">${obs.match(/\d{2}(\d{4})Z/)?.[1].replace(/(..)(..)/,'$1:$2Z')||''}</span>`].filter(Boolean).join(' · '):(ar?'لا يوجد تقرير حالي':'No current report');
   const fc=g?`<em>${ar?'التوقعات (TAF)':'Forecast (TAF)'}: ${[g.vis!=null&&g.vis<6000&&`${t.vis} ${km(g.vis)} ${ar?'كم':'km'}`,g.base!=null&&g.base<=1500&&`${ar?'سحب':'cloud'} ${g.base} ft`,g.ts&&t.ts].filter(Boolean).join(', ')}, ${tafWhen(g,ar)}${G.length>1?` (+${G.length-1})`:''}</em>`:'';
   const more=nx&&CS.indexOf(nx)>=2&&CS.indexOf(nx)>Math.max(nowK,g?g.k:0)?`<em>${ar?'خلال ٢٤ ساعة (مع النموذج)':'Next 24 h, with model'}: ${chip(nx)}</em>`:'';
-  tiles[i]={none:!obs&&!g,k:Math.max(nowK>=2?nowK:0,g?g.k:0),now:nowK,v:g?.vis??9999,head:`<i style="background:${now?now[3]:'#8b93a7'}"></i><div><b>${a[ar?2:1]}</b> <span>${a[0]}${now?' · '+cn(now):''}${warn?' ⚠':''}</span><p>${line}</p>${fc}${more}</div><u>⌄</u>`};
+  tiles[i]={none:!obs&&!g,k:Math.max(nowK>=2?nowK:0,g?g.k:0),now:nowK,v:g?.vis??9999,head:`<i style="background:${now?now[3]:'#8b93a7'}"></i><div><b>${a[ar?2:1]}</b> <span>${a[0]}${now?' · '+cn(now):''}${warn?' ⚠':''}</span><p>${line}</p>${fc}${more}</div><u>›</u>`};
   tiles[i].edge=now?now[3]:'#8b93a7';tiles[i].id=a[0];
-  return `<p><a target="_blank" rel="noopener" href="https://metar-taf.com/metar/${a[0]}">METAR-TAF.com</a></p><p>${chip(col)}${est} · ${lang=='en'?'next 24 h':'خلال ٢٤ ساعة'} ${chip(nx)}${warn?' ⚠':''}</p><p>${why}</p>${window.wxViz?wxViz(obs,taf,lang=='ar'):''}${obs||taf?`<pre dir="ltr" style="white-space:pre-wrap">${[obs,taf].filter(Boolean).join('\n').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:''}${rwyBox(a[0],rw,lang)}${wx}${W10[i]?winTable(W10[i],lang):''}${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th><th>${RC[lang].r}</th></tr>${rows}</table>`:''}`});
- const card=x=>`<details class="apc" id="${x.id}" style="border-inline-start-color:${x.edge}"${open.includes(x.id)?' open':''}><summary>${x.head}</summary>${body[tiles.indexOf(x)]}</details>`;
- const by=(p,q)=>q.k-p.k||q.now-p.now||p.v-q.v,have=tiles.filter(x=>!x.none).sort(by),none=tiles.filter(x=>x.none),ar_=lang=='ar',wasOpen=$('nrep')?.open;
+  return `<h3>${a[lang=='ar'?2:1]} (${a[0]})</h3><p><a target="_blank" rel="noopener" href="https://metar-taf.com/metar/${a[0]}">METAR-TAF.com</a></p><p>${chip(col)}${est} · ${lang=='en'?'next 24 h':'خلال ٢٤ ساعة'} ${chip(nx)}${warn?' ⚠':''}</p><p>${why}</p>${window.wxViz?wxViz(obs,taf,lang=='ar'):''}${obs||taf?`<pre dir="ltr" style="white-space:pre-wrap">${[obs,taf].filter(Boolean).join('\n').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:''}${rwyBox(a[0],rw,lang)}${wx}${W10[i]?winTable(W10[i],lang):''}${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th><th>${RC[lang].r}</th></tr>${rows}</table>`:''}`});
+ const card=x=>`<a class="apc" href="#" style="border-inline-start-color:${x.edge}" onclick="document.getElementById('${x.id}').showModal();return false">${x.head}</a><dialog class="rep" id="${x.id}"><form method="dialog"><button>✕ ${ar_?'إغلاق':'Close'}</button></form>${body[tiles.indexOf(x)]}</dialog>`;
+ const by=(p,q)=>q.k-p.k||q.now-p.now||p.v-q.v,have=tiles.filter(x=>!x.none).sort(by),none=tiles.filter(x=>x.none),ar_=lang=='ar';
  $('legend').innerHTML=got===null?(ar_?'جارٍ تحميل التقارير…':'Loading airport reports…'):!Object.keys(O).length?(ar_?'تعذّر تحميل تقارير المطارات.':'Airport reports could not be loaded.'):`<small>${ar_?'الأسوأ أولاً. الأزرق والأخضر جيد، الأصفر منخفض، البني والأحمر سيئ، الرمادي بلا تقرير. الأوقات بتوقيت Z.':'Worst first. Blue and Green good, Yellow reduced, Brown and Red poor, Grey no report. Times are Zulu (Z).'}</small>`;
- $('list').innerHTML=got===null?'':have.map(card).join('')+(none.length?`<details id="nrep"${wasOpen?' open':''}><summary>${ar_?'بلا تقرير حالي':'No current report'} (${none.length})</summary>${none.map(card).join('')}</details>`:'');
+ $('list').innerHTML=got===null?'':have.map(card).join('')+(none.length?`<h4>${ar_?'بلا تقرير حالي':'No current report'} (${none.length})</h4>${none.map(card).join('')}`:'');
+ if(shown)$(shown)?.showModal();
  $('ov').innerHTML=overview(ovl.filter(Boolean),lang,24);
  $('cs').innerHTML=csKey(lang);
  extras(levels);
  today(levels);
  $('layers').innerHTML=['wind','pressure','temp','visibility','satellite'].map((x,i)=>`<a href="#map" onclick="windy('${x}');return false">${(lang=='en'?['Wind','Pressure','Temperature','Visibility','Satellite']:['الرياح','الضغط','الحرارة','الرؤية','الأقمار الصناعية'])[i]}</a>`).join(' · ');
- drawMap(lang,A.map((a,k)=>({lat:a[3],lon:a[4],c:train[k].col?train[k].col[3]:'#bbb',html:`<b>${a[lang=='ar'?2:1]}</b> (${a[0]})<br>${cn(train[k].col)}<br><a href="#d${a[0]}" onclick="const d=document.getElementById('${a[0]}');d.open=true;d.scrollIntoView()">▼</a>`})))}
+ drawMap(lang,A.map((a,k)=>({lat:a[3],lon:a[4],c:train[k].col?train[k].col[3]:'#bbb',html:`<b>${a[lang=='ar'?2:1]}</b> (${a[0]})<br>${cn(train[k].col)}<br><a href="#d${a[0]}" onclick="document.getElementById('${a[0]}').showModal()">▼</a>`})))}
 async function load(){
  const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl,precipitation,cloud_cover_low,temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_speed_120m,wind_direction_120m&daily=precipitation_sum,weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
  try{const r=await fetch(u);if(!r.ok)throw 0;F=await r.json();stamp=new Date()}catch(e){F=null}
@@ -267,7 +270,7 @@ $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
 render();load();setInterval(load,9e5);
 </script><nav id="bar" dir="ltr"><a href="flight.html">Flight folder<br>ملف الرحلة</a><a href="#mapbox">Map<br>الخريطة</a><a href="#satbox">Satellite<br>الأقمار</a><a href="#days">10 days<br>١٠ أيام</a><a href="flight.html#profile">My profile<br>ملفي</a></nav>
 <script src="flightx.js?587a388b"></script><script src="home.js?e59eee8d"></script><script src="sat.js?dd62ce11"></script>
-<script src="trend.js?f747ad7b"></script>
+<script src="trend.js?e553fda7"></script>
 <script src="ask.js?2a379230"></script>
 <script src="health.js?c9eeff11"></script>
 <script src="isobar.js?5e159f8f"></script><script src="nview.js?eafe614e"></script><script src="notamsum.js?0fa15523"></script>
@@ -276,4 +279,4 @@ render();load();setInterval(load,9e5);
 </html>
 <script src="offline.js?a033ce45"></script>
 <script src="app.js?c64a21b3"></script>
-<script src="accuracy.js?26847ab3"></script>
+<script src="accuracy.js?a140a021"></script>
