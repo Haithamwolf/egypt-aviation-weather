@@ -141,12 +141,15 @@ $('rsave').onclick=()=>{const lv=+$('rl').value,u=$('ru').value,ok=u==='F'?lv>=1
 const stopEdit=()=>{editing=null;pts=[];$('rn').value='';drawPts();$('rsave').textContent='Save flight / حفظ الرحلة'};
 const lvTxt=f=>f.u==='F'?'FL'+pad(f.lv):`${(+f.lv).toLocaleString('en-GB')} ft ${f.u==='M'?'MSL':'AGL'}`;
 function draw(){const today=lday(Date.now());$('pmine').replaceChildren(...P.flights.map((f,k)=>{const d=document.createElement('details');
- d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)}</summary><p dir="ltr">${esc([homeName(),...f.pts.map(ptName),homeName()].join(' → '))}</p>
+ d.innerHTML=`<summary><b>${esc(f.name)}</b> · ${lvTxt(f)}</summary><p class="rtpts" dir="ltr">${esc([homeName(),...f.pts.map(ptName),homeName()].join(' → '))}</p>
 <label>From date / من<input type="date" value="${today}"></label><label>To date / إلى<input type="date" value="${lday(Date.now()+6*864e5)}"></label><label>Takeoff time, home base local; empty = all day / وقت الإقلاع<input type="time" value="${f.to||''}"></label><button type="button">Report / التقرير</button> <button type="button">Edit / تعديل</button> <button type="button">Delete</button><div style="clear:both"></div>`;
  const [a,b,tm]=d.querySelectorAll('input');const [go,edit,del]=d.querySelectorAll('button'),out=d.lastElementChild;
  go.onclick=async()=>{if(!a.value||!b.value||a.value>b.value)return out.textContent='Choose a from date and a to date.';out.textContent='Comparing the models…';
   try{const days=pfDates(a.value,b.value,lday(Date.now()));if(!days.length)return out.textContent=`No forecast for those dates yet: the models reach ${PF_DAYS} days ahead.`;
    await homeZone();f.to=tm.value;keep();out.innerHTML=brief(await routine({...f,t:tm.value},days),a.value,b.value);run()}catch(_){out.textContent='Weather could not be loaded: try again.'}};
+ // elevations are fetched the first time the flight is opened
+ d.ontoggle=async()=>{if(!d.open||d.dataset.el||!P.home)return;d.dataset.el=1;await ready;const all=[P.home,...f.pts,P.home],el=await ptElev(DB,all),names=[homeName(),...f.pts.map(ptName),homeName()];
+  if(el.includes('–'))delete d.dataset.el;d.querySelector('.rtpts').textContent=names.map((n,i)=>`${n} (${el[i]})`).join(' → ')};
  edit.onclick=()=>{editing=k;pts=f.pts.map(x=>({...x}));$('rn').value=f.name;$('rl').value=f.lv;$('ru').value=f.u;drawPts();$('rsave').textContent='Save changes / حفظ التعديل';$('rmsg').textContent=`Editing ${f.name}. Clear removes all points; then add them again.`;$('pnew').open=true;$('pnew').scrollIntoView()};
  del.onclick=()=>{if(confirm(`Delete ${f.name}?`)){stopEdit();P.flights.splice(k,1);keep();draw();run()}};return d}))}
 const chipOf=r=>`<b class="s ${r.red?'r':r.list.length?'y':'g'}">${r.red?'RED':r.list.length?'CHECK':'OK'}</b>`;

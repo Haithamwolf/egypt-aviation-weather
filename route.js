@@ -55,3 +55,8 @@ async function buildRoute(mode,A,B,mine,o){
   if(k<at.length-2)stops.push({...own[k],via:onAwy?own[k].via:end?end.via:'DCT',own:1})}
  let n=0;for(const s of stops)if(s.wp&&!s.own)s.id='WP'+(++n);
  return {path,stops,failed,far}}
+// elevation in ft of each point in a plan: an airport's published figure, else the Open-Meteo ground model; '–' if unknown
+// ponytail: one request, 100 points at most (the API limit)
+async function ptElev(DB,pts,get=fetch){const known=pts.map(x=>{const a=DB.ap[x.id];return a&&Math.abs(a[3]-x.p[0])<.02&&Math.abs(a[4]-x.p[1])<.02&&a[5]!=null&&a[5]!==''&&isFinite(a[5])?+a[5]:null}),ask=pts.filter((_,i)=>known[i]==null);
+ let got=[];if(ask.length)try{const r=await get(`https://api.open-meteo.com/v1/elevation?latitude=${ask.map(x=>x.p[0].toFixed(4))}&longitude=${ask.map(x=>x.p[1].toFixed(4))}`);got=(await r.json()).elevation||[]}catch(_){}
+ let k=0;return known.map(v=>{if(v==null){const m=got[k++];v=Number.isFinite(m)?Math.round(m*3.2808):null}return v==null?'–':v.toLocaleString('en-GB')+' ft'})}
