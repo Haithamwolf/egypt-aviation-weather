@@ -11,9 +11,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           curl -sSf -o new.txt 'https://aviationweather.gov/api/data/metar?format=raw&taf=true&ids=HECA,HESX,HECP,HEBA,HEAL,HEMM,HEGN,HESH,HEMA,HELX,HESN,HEBL,HEAT,HESG,HEPS,HEAR,HETR,HETB,HESC,HESW,HEDK,HEKG,HEOW'
-          mv new.txt metar.txt
-          curl -sSf 'https://aviationweather.gov/api/data/isigmet?format=json' | jq -r '.[] | select(.firId=="HECC") | .rawSigmet' > sigmet.new && mv sigmet.new sigmet.txt
-          curl -sSf 'https://aviationweather.gov/api/data/isigmet?format=json' | jq -c '[.[] | {fir:.firId, raw:.rawSigmet, from:.validTimeFrom, to:.validTimeTo, c:.coords}]' > sigmets.new && mv sigmets.new sigmets.json
+          test -s new.txt && mv new.txt metar.txt
+          # one download; a failed or broken answer must never replace the list with "no SIGMET"
+          if curl -sSf -o isigmet.json 'https://aviationweather.gov/api/data/isigmet?format=json' && jq -e 'type=="array"' isigmet.json >/dev/null &&
+             jq -r '.[] | select(.firId=="HECC") | .rawSigmet' isigmet.json > sigmet.new &&
+             jq -c '[.[] | {fir:.firId, raw:.rawSigmet, from:.validTimeFrom, to:.validTimeTo, c:.coords}]' isigmet.json > sigmets.new
+          then mv sigmet.new sigmet.txt; mv sigmets.new sigmets.json
+          else echo '::warning::SIGMET download failed, old list kept'; fi
           git config user.name weather-bot
           git config user.email weather-bot@users.noreply.github.com
           git add metar.txt sigmet.txt sigmets.json && git commit -m update && git push || true

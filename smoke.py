@@ -46,6 +46,7 @@ with sync_playwright() as p:
         def job():
             page.goto(SITE + 'flight.html', wait_until='domcontentloaded')
             page.wait_for_timeout(3000)
+            page.evaluate("document.getElementById('routebox').open=true")
             page.evaluate(f"const r=document.getElementById('rules');r.value='{rules}';r.dispatchEvent(new Event('change'));document.getElementById('fl').value={level};document.getElementById('tas').value={speed}")
             page.click('#gobtn')
             page.wait_for_function("document.querySelectorAll('#out h2.sec').length>=6||document.querySelector('#out').innerText.includes('Could not')", timeout=120000)

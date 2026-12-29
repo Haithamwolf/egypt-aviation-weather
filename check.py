@@ -1,6 +1,6 @@
 """Safety check of the site's data. Writes health/health.json, which every page shows and which Claude reviews daily.
 problems = something that could mislead a pilot; notes = worth knowing."""
-import array, datetime as dt, gzip, hashlib, json, os, re, subprocess, time, urllib.error, urllib.request
+import array, base64, datetime as dt, gzip, hashlib, json, os, re, subprocess, time, urllib.error, urllib.request
 
 SITE = 'https://haithamwolf.github.io/egypt-aviation-weather/'
 WX = 'https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/'
@@ -167,16 +167,29 @@ def check_manuals():
         if len(get(SITE + f'manuals/{b["key"]}.json')) < 1000:
             problems.append(f'Manual {b["key"]} is empty.')
 
+def check_integrity():
+    """A library whose hash no longer matches is refused by the browser, so compare before a pilot finds out."""
+    good = set()
+    for page in ('index.html', 'flight.html'):
+        for url, want in re.findall(r'(?:src|href)="(https://cdnjs[^"]+)" integrity="sha512-([^"]+)"', open(page, encoding='utf-8').read()):
+            if base64.b64encode(hashlib.sha512(get(url)).digest()).decode() == want:
+                good.add(want)
+            else:
+                problems.append(f'{url.rsplit("/", 1)[1]} no longer matches its integrity hash.')
+    if set(re.findall(r'sha512-([A-Za-z0-9+/=]+)', open('flightui.js', encoding='utf-8').read())) - good:
+        problems.append('A library hash in flightui.js is not one that was verified.')
+
 def check_scripts():
     for name in os.listdir('.'):
         if name.endswith('.js'):
-            r = subprocess.run(['node', '--check', name], capture_output=True, text=True)
+            test = name.startswith('test_')  # the tests are run, everything else only has to parse
+            r = subprocess.run(['node', name] if test else ['node', '--check', name], capture_output=True, text=True)
             if r.returncode:
-                problems.append(f'{name} has a code error.')
+                problems.append(f'{name} failed.' if test else f'{name} has a code error.')
 
 obs = {}
 for label, job in [('forecasts (TAF)', check_taf), ('data sources', check_sources), ('satellite and terrain', check_outside),
-                   ('manuals', check_manuals), ('page code', check_scripts),('official reports', lambda: obs.update(check_metar())), ('backup weather', lambda: check_backup(obs)), ('alert service', check_alerts),
+                   ('manuals', check_manuals), ('page code', check_scripts), ('library files', check_integrity),('official reports', lambda: obs.update(check_metar())), ('backup weather', lambda: check_backup(obs)), ('alert service', check_alerts),
                    ('site pages', check_files), ('NOTAM list', lambda: check_age('notams.json', 36, 'NOTAM list')),
                    ('SIGMET list', lambda: check_age('sigmets.json', 24, 'SIGMET list'))]:
     try:
