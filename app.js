@@ -9,7 +9,7 @@
 
   // ---- alerts ----
   if ('serviceWorker' in navigator && 'PushManager' in window) {
-    const box = make(`<summary><b>🔔 Alerts and notifications / التنبيهات</b></summary>
+    const box = make(`<summary>🔔 Alerts<br>التنبيهات</summary>
 <p>Choose your airports. You get low visibility or cloud, fog, storms, strong wind, closures and airspace NOTAMs. / اختر مطاراتك</p>
 <button type="button" style="${btn}" data-a="near">📍 Use my location / استخدم موقعي</button>
 <div dir="ltr" style="columns:2">${AP.map(a => `<label style="display:block"><input type="checkbox" value="${a[0]}"> ${a[0]} ${a[3]}</label>`).join('')}</div>
@@ -18,7 +18,7 @@
 <button type="button" style="${btn}" data-a="off">Turn off and delete / إيقاف وحذف</button>
 <p role="status" style="font-weight:700"></p>
 <p><small>Checked every 15 minutes; alerts can be late or missed. No alert does not mean it is safe to fly. Saved on the server: your phone's notification address and chosen airports only. Your location stays on this phone. On iPhone, add the app to the home screen first. / لا يعني عدم وصول تنبيه أن الطقس آمن.</small></p>`);
-    (document.querySelector('a[href="flight.html"]')?.parentElement || at).after(box);
+    document.getElementById('top').append(box);
     const boxes = [...box.querySelectorAll('input')], status = box.querySelector('[role=status]'), say = t => status.textContent = t;
     let saved = []; try { saved = JSON.parse(localStorage.getItem('alertAirports')) || []; } catch (_) {}
     boxes.forEach(b => b.checked = saved.includes(b.value));
@@ -52,14 +52,14 @@
 
   // ---- offline download ----
   const RAW = 'https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/';
-  const pack = make(`<summary><b>⬇ Offline data / بيانات بدون إنترنت</b></summary>
+  const pack = make(`<summary>⬇ Offline data<br>بدون إنترنت</summary>
 <p>Saves the app, reports, NOTAMs, the Egypt forecast and terrain on this phone, about 15 MB. Do it shortly before a flight. / نزّل قبل الرحلة بوقت قصير</p>
 <button type="button" style="${btn}">Download for offline use / تنزيل</button><p role="status" style="font-weight:700"></p>
 <p><small>Offline, saved reports and NOTAMs are used for 12 hours and the forecast for 36 hours, always marked NOT LIVE. Satellite pictures and street maps are not saved.</small></p>`);
   // at the top but folded, so the 10-day forecast stays first
   pack.id = 'offline'; pack.open = location.hash === '#offline';
-  const top = document.querySelector('a[href="flight.html"]')?.parentElement;
-  top ? top.after(pack) : at.before(pack);
+  const top = document.getElementById('top');
+  top.insertBefore(pack, top.children[1] || null);
   if (location.hash === '#offline') pack.scrollIntoView();
   const status = pack.querySelector('[role=status]'), go = pack.querySelector('button');
   if (!('serviceWorker' in navigator)) { go.disabled = true; status.textContent = 'This browser cannot save offline. Open the page in Chrome or Safari. / افتح الصفحة في كروم أو سفاري'; return; }

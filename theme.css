@@ -15,7 +15,8 @@ table{font-size:13px}th{color:var(--mute);font-weight:600}td,th{padding:6px 4px;
 input,select,textarea{background:#08121f;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;font-family:inherit}
 input:focus,select:focus,textarea:focus{border-color:var(--cy);outline:none;box-shadow:0 0 0 3px #3fd2ff33}
 input[type=radio],input[type=checkbox]{min-height:0;accent-color:var(--cy)}
-details.apc small{opacity:.8}select{max-width:100%}
+#tiles small{color:#000;opacity:.72;font-weight:600}select{max-width:100%}
+#tiles{gap:10px}#tiles a{border-radius:14px;padding:12px;box-shadow:0 4px 14px #0006;transition:transform .12s}#tiles a:active{transform:scale(.97)}#tiles big{font-family:var(--mono);font-size:1.45rem}
 pre{font-family:var(--mono);background:#08121f;border-radius:8px;padding:8px;color:#b9f6c8}
 iframe{border-radius:14px}
 /* flight folder form */

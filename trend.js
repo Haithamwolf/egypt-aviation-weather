@@ -1,6 +1,6 @@
 // Home page: hourly 10-day graphs for one airport. One scale per factor, shared time axis.
 (()=>{
-const box=document.createElement('div');box.className='box';box.id='trend';document.getElementById('why').after(box);
+const box=document.createElement('div');box.className='box';box.id='trend';document.getElementById('days').after(box);
 box.innerHTML=`<h3></h3><select style="width:100%;font-size:1em;min-height:36px"></select><p class="now" style="min-height:4.2em;margin:8px 0"></p><div style="display:flex;direction:ltr"><svg class="ys" width="44" style="flex:none"></svg><div class="scroll" style="overflow-x:auto;flex:1"><svg class="plot" style="display:block;touch-action:pan-x pan-y"></svg></div></div><div class="rep" style="direction:ltr;text-align:left"></div><p><small></small></p>`;
 const [h,sel,now,note]=['h3','select','.now','small'].map(q=>box.querySelector(q)),ys=box.querySelector('.ys'),svg=box.querySelector('.plot');
 const C1='#3a8fe0',C2='#d9822b',PH=110,GAP=26,W=1500;
