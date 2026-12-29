@@ -44,7 +44,7 @@
   let ask = null;
   const box = document.createElement('div'), css = 'float:none;width:100%;padding:12px;margin:0;font-size:16px;cursor:pointer';
   box.id = 'install'; box.style.cssText = 'margin:8px 0;text-align:center';
-  box.innerHTML = `<button type="button" style="${css}">📲 Install the app / ثبّت التطبيق</button><p hidden style="margin:6px 0;white-space:pre-line;font-size:15px;line-height:1.7"></p><a href="#" style="font-size:13px">Already installed / مثبت بالفعل</a>`;
+  box.innerHTML = `<button type="button" style="${css}">📲 Install the app / ثبّت التطبيق</button><p hidden style="margin:6px 0;white-space:pre-line;unicode-bidi:plaintext;font-size:15px;line-height:1.7"></p><a href="#" style="font-size:13px">Already installed / مثبت بالفعل</a>`;
   const [go, how, done] = box.children;
   go.onclick = async () => {
     if (ask) { const e = ask; ask = null; e.prompt(); await e.userChoice; return; }
