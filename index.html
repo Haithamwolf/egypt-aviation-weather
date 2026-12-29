@@ -7,13 +7,15 @@ button,a{color:#9cf}button{background:none;border:1px solid #9cf;border-radius:6
 details{background:#14305a;border-radius:8px;margin:8px 0;padding:10px}b.s{float:inline-end;border-radius:6px;padding:0 8px;color:#000}
 .r{background:#ff7a70}.y{background:#ffd34d}.g{background:#6fdc8c}.n{background:#bbb}
 table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:3px;border-bottom:1px solid #345;text-align:start}
-.box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}#tiles a{display:block;border-radius:10px;padding:10px;color:#000;text-decoration:none}#tiles big{display:block;font-weight:bold;font-size:1.3em}#tiles small{display:block}pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
-</style><link rel="stylesheet" href="theme.css?a72a615d"><script src="sun.js?c241aba7"></script>
-<button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><p style="clear:both;margin:0;padding-top:8px"><a class="cta" href="flight.html" style="display:block;text-align:center;border:1px solid #9cf;border-radius:8px;padding:12px">✈ Flight folder, full briefing / ملف الرحلة</a></p><h2 id="h"></h2><p id="by"></p><div id="days" class="box"></div><div id="tiles"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small><div id="list"></div>
+.box{background:#14305a;border-radius:8px;padding:10px}.scroll{overflow-x:auto}img{max-width:100%;background:#fff}select{font-size:1em}details.apc{background:var(--card,#14305a);border-inline-start:6px solid;border-radius:12px;padding:9px 12px;margin:7px 0}.apc summary{display:flex;gap:10px;align-items:center;list-style:none}.apc summary::-webkit-details-marker{display:none}.apc summary>i{width:13px;height:13px;border-radius:50%;flex:none;border:1px solid #0006}.apc summary>div{flex:1;min-width:0}.apc summary p{margin:2px 0;font-size:14px}.apc em{display:block;font-style:normal;font-size:14px;color:#ffd27a}.day .apc em{color:#8a4b00}.apc summary b+span{font-size:12px;opacity:.75}.apc summary u{text-decoration:none;font-size:20px;opacity:.6}.apc[open]>summary u{transform:rotate(180deg)}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--bg,#0b1f3a);z-index:2000;max-width:760px;margin:auto}#bar a{flex:1;text-align:center;font-size:12px;font-weight:700;background:var(--card2,#1d4280);border-radius:10px;padding:8px 2px;text-decoration:none}body{padding-bottom:80px}
+pre{white-space:pre-wrap;direction:ltr;font-size:12px}iframe{width:100%;height:380px;border:0;border-radius:8px}small{opacity:.8}
+</style><link rel="stylesheet" href="theme.css?db73f27e"><script src="sun.js?c241aba7"></script>
+<button onclick="window.print()">PDF 🖨️ طباعة</button> <button id="lang">العربية</button><h2 id="h" style="clear:both"></h2><p id="legend"></p><div id="list"></div><p style="clear:both;margin:0;padding-top:8px"><a class="cta" href="flight.html" style="display:block;text-align:center;border:1px solid #9cf;border-radius:8px;padding:12px">✈ Flight folder, full briefing / ملف الرحلة</a></p><p id="by"></p><div id="days" class="box"></div><div id="ov" class="box"></div><div id="cs" class="box"></div><div id="mapbox"></div><div id="sum" class="box"></div><p id="note"></p><small id="upd"></small>
 <div id="today"></div><div id="charts"></div><div id="study"></div><h3 id="mapt"></h3><div id="layers"></div><iframe id="map" style="display:none" title="Windy map"></iframe>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==" crossorigin="anonymous"><script src="om.js?a4bace48"></script><script src="wxviz.js?de00c423"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==" crossorigin="anonymous"></script>
-<script>
+<script src="cards.js?40fbd1ab"></script><script>
 let MAP,MARKS;
 function drawMap(lang,points){const box=document.getElementById('mapbox');if(!box||typeof L=='undefined')return;
  const lang2=()=>MAP.dir=='rtl'?'ar':'en';
@@ -188,7 +190,7 @@ function today(levels){const z=Z[lang],t=T[lang],esc=x=>x.replace(/[&<]/g,c=>c==
  const tables=(a)=>`<table>${a.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table>`;
  $('charts').innerHTML=`<details open><summary><b>${z.ch}</b></summary><p>${z.lv} <select id="lv">${['050','100','180','240','300','340','390'].map(x=>`<option value="${x}"${x=='300'?' selected':''}>FL${x}</option>`).join('')}</select> ${z.hr} <select id="hr">${['06','12','18','24','30','36'].map(x=>`<option>${x}</option>`).join('')}</select></p>${img('wc',z.wc,F+'F06_wind_300_c.gif')}${img('sm',z.sm,F+'F24_sigwx_mid_mea.gif')}${img('sh',z.sh,F+'F24_sigwx_hi_c.gif')}</details><details><summary><b>${z.study}</b></summary>${tables(z.rows)}<br>${tables(z.fx)}<p><small>${z.note}</small></p></details>`;
  $('lv').onchange=$('hr').onchange=()=>{$('wc').src=$('wca').href=`${F}F${$('hr').value}_wind_${$('lv').value}_c.gif?${d}`};}
-let train=[],lang='en',F=null,DD=null,O={},stamp,MD=null,D=null;
+let train=[],lang='en',got=null,F=null,DD=null,O={},stamp,MD=null,D=null;
 async function loadExtra(){const q='latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&forecast_hours=24';
  const j=async u=>{try{const r=await fetch(u);const x=await r.json();return x[0]?.hourly?x:null}catch(e){return null}};
  MD=await j('https://api.open-meteo.com/v1/forecast?'+q+'&hourly=wind_gusts_10m&wind_speed_unit=kn&models=ecmwf_ifs025,gfs_seamless,icon_seamless');
@@ -207,7 +209,7 @@ function render(){const t=T[lang];document.documentElement.lang=lang;document.do
  const W10=A.map((a,i)=>{const h=F&&F[i]?.hourly;if(h&&DD?.[i]?.hourly){const x=DD[i].hourly,m=new Map(x.time.map((t,k)=>[t,x.dust[k]]));h.dust=h.time.map(t=>m.get(t))}return h?.precipitation?windowsOf(h,Math.max(h.time.findIndex(t=>t>=F[i].current.time),0)):null});
  $('days').innerHTML=W10.some(Boolean)?winSummary(A.map((a,i)=>[a[lang=='ar'?2:1],W10[i]]),lang,[...new Set((F.find(f=>f?.hourly)?.hourly.time||[]).filter((t,k,a)=>t.slice(0,10)>=F.find(f=>f?.current).current.time.slice(0,10)).map(t=>t.slice(0,10)))].slice(0,10)):'';
  const ovl=[];
- $('list').innerHTML=A.map((a,i)=>{const f=F&&F[i],o=O[a[0]],ok=o&&fresh(o.obs);
+ const body=A.map((a,i)=>{const f=F&&F[i],o=O[a[0]],ok=o&&fresh(o.obs);
   let rows='',model=null;
   if(f){const h=f.hourly,n=h.time.findIndex(x=>x>=f.current.time),s=k=>h[k].slice(Math.max(n,0),Math.max(n,0)+24);
    model={vis:s('visibility').some(v=>v!=null)?Math.min(...s('visibility').filter(v=>v!=null)):null,wind:Math.max(...s('wind_gusts_10m')),ts:s('weather_code').some(c=>c>=95),fog:s('weather_code').some(c=>c==45||c==48)};
@@ -237,31 +239,41 @@ dl=lang=='en'?['Gusts by model (kt)','Max dust (µg/m³)']:['الهبات حسب
   const rw=[[lang=='ar'?(mNow?'الآن (ميتار)':'الآن (نموذج)'):(mNow?'Now (METAR)':'Now (model)'),mNow||mw(n0)],[lang=='ar'?'تاف (الأساس)':'TAF base',windOf(taf)],[`${lang=='ar'?'أقوى رياح ٢٤ ساعة':'24 h peak'} ${H?.time[pk]?.slice(11,16)||''} LT`,mw(pk)]];
   const to=takeoff(a[0],(rw.find(r=>r[1])||[])[1]);
   const ar=lang=='ar';
-  tiles[i]=`<a style="background:${col?col[3]:'#bbb'}" href="#${a[0]}" onclick="const d=document.getElementById('${a[0]}');d.open=true;d.scrollIntoView();return false"><b>${a[ar?2:1]}</b> <small style="display:inline">${a[0]}</small><small>${seen?(ar?'الآن':'NOW'):(ar?'توقعات فقط':'FORECAST ONLY')}</small><big>${cn(col)}</big><small>${ar?'خلال ٢٤ ساعة':'NEXT 24 H'}</small>${chip(nx)}${warn?' ⚠':''}${to?`<small>✈ ${RL[lang].to} ${to.map(x=>x.n).join('/')}</small>`:''}</a>`;
-  return `<details id="${a[0]}" ${open.includes(a[0])?'open':''}><summary><b class="s" style="background:${col?col[3]:'#bbb'}">${cn(col)}</b>${a[lang=='ar'?2:1]}${lang=='ar'?'، ':', '}${t.cc} (${a[0]})${off?'':` <small>· ${t.L[3]}</small>`}</summary><p><a target="_blank" rel="noopener" href="https://metar-taf.com/metar/${a[0]}">METAR-TAF.com</a></p><p>${chip(col)}${est} · ${lang=='en'?'next 24 h':'خلال ٢٤ ساعة'} ${chip(nx)}${warn?' ⚠':''}</p><p>${why}</p>${window.wxViz?wxViz(obs,taf,lang=='ar'):''}${obs||taf?`<pre dir="ltr" style="white-space:pre-wrap">${[obs,taf].filter(Boolean).join('\n').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:''}${rwyBox(a[0],rw,lang)}${wx}${W10[i]?winTable(W10[i],lang):''}${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th><th>${RC[lang].r}</th></tr>${rows}</table>`:''}</details>`}).join('');
- $('tiles').innerHTML=tiles.join('');
+  const G=tafGroups(o?.t.match(/^TAF[\s\S]*/m)?.[0]).map(g=>({...g,c:colourState(g.vis??9999,g.base)})).map(g=>({...g,k:g.ts?Math.max(2,CS.indexOf(g.c)):CS.indexOf(g.c)})).filter(g=>g.k>=2).sort((p,q)=>q.k-p.k||(p.vis??9999)-(q.vis??9999)||p.from-q.from);
+  const g=G[0],now=ok?col:null,nowK=now?CS.indexOf(now):-1,km=v=>v>=9999?'10+':v/1000,m1=(obs||'').split(/ (?:TEMPO|BECMG|NOSIG|RMK)/)[0],wn=windOf(m1),vm=m1.includes('CAVOK')?10000:m1.split(' ').find(q=>/^\d{4}$/.test(q)),cl=lowBase(m1);
+  const line=obs?[wn&&`${ar?'الرياح':'Wind'} <span dir="ltr">${wn[0]==null?'VRB':String(wn[0]).padStart(3,'0')+'°'} ${wn[1]}${wn[2]?'G'+wn[2]:''} kt</span>`,vm!=null&&`${t.vis} ${km(+vm)} ${ar?'كم':'km'}`,cl!=null&&cl<=1500&&`${ar?'سحب':'cloud'} ${cl} ft`,`<span dir="ltr">${obs.match(/\d{2}(\d{4})Z/)?.[1].replace(/(..)(..)/,'$1:$2Z')||''}</span>`].filter(Boolean).join(' · '):(ar?'لا يوجد تقرير حالي':'No current report');
+  const fc=g?`<em>${ar?'التوقعات (TAF)':'Forecast (TAF)'}: ${[g.vis!=null&&g.vis<6000&&`${t.vis} ${km(g.vis)} ${ar?'كم':'km'}`,g.base!=null&&g.base<=1500&&`${ar?'سحب':'cloud'} ${g.base} ft`,g.ts&&t.ts].filter(Boolean).join(', ')}, ${tafWhen(g,ar)}${G.length>1?` (+${G.length-1})`:''}</em>`:'';
+  const more=nx&&CS.indexOf(nx)>=2&&CS.indexOf(nx)>Math.max(nowK,g?g.k:0)?`<em>${ar?'خلال ٢٤ ساعة (مع النموذج)':'Next 24 h, with model'}: ${chip(nx)}</em>`:'';
+  tiles[i]={none:!obs&&!g,k:Math.max(nowK>=2?nowK:0,g?g.k:0),now:nowK,v:g?.vis??9999,head:`<i style="background:${now?now[3]:'#8b93a7'}"></i><div><b>${a[ar?2:1]}</b> <span>${a[0]}${now?' · '+cn(now):''}${warn?' ⚠':''}</span><p>${line}</p>${fc}${more}</div><u>⌄</u>`};
+  tiles[i].edge=now?now[3]:'#8b93a7';tiles[i].id=a[0];
+  return `<p><a target="_blank" rel="noopener" href="https://metar-taf.com/metar/${a[0]}">METAR-TAF.com</a></p><p>${chip(col)}${est} · ${lang=='en'?'next 24 h':'خلال ٢٤ ساعة'} ${chip(nx)}${warn?' ⚠':''}</p><p>${why}</p>${window.wxViz?wxViz(obs,taf,lang=='ar'):''}${obs||taf?`<pre dir="ltr" style="white-space:pre-wrap">${[obs,taf].filter(Boolean).join('\n').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:''}${rwyBox(a[0],rw,lang)}${wx}${W10[i]?winTable(W10[i],lang):''}${mo?`<p>${dl[0]}: <span dir="ltr">${mo}</span></p>`:''}${du!=null?`<p>${dl[1]}: ${du}</p>`:''}<p><a target="_blank" rel="noopener" href="https://www.windy.com/${a[3]}/${a[4]}?${a[3]},${a[4]},9">Windy</a></p>${off?'<pre>'+o.t.replace(/</g,'&lt;')+'</pre>':'<p>'+t.noff+'</p>'}${f?`<p>${t.out}</p><table><tr><th>${t.day}</th><th></th><th>${t.vis}</th><th>${t.wind}</th><th>${t.p} hPa</th><th>${t.temp}</th><th>${RC[lang].r}</th></tr>${rows}</table>`:''}`});
+ const card=x=>`<details class="apc" id="${x.id}" style="border-inline-start-color:${x.edge}"${open.includes(x.id)?' open':''}><summary>${x.head}</summary>${body[tiles.indexOf(x)]}</details>`;
+ const by=(p,q)=>q.k-p.k||q.now-p.now||p.v-q.v,have=tiles.filter(x=>!x.none).sort(by),none=tiles.filter(x=>x.none),ar_=lang=='ar',wasOpen=$('nrep')?.open;
+ $('legend').innerHTML=got===null?(ar_?'جارٍ تحميل التقارير…':'Loading airport reports…'):!Object.keys(O).length?(ar_?'تعذّر تحميل تقارير المطارات.':'Airport reports could not be loaded.'):`<small>${ar_?'الأسوأ أولاً. الأزرق والأخضر جيد، الأصفر منخفض، البني والأحمر سيئ، الرمادي بلا تقرير. الأوقات بتوقيت Z.':'Worst first. Blue and Green good, Yellow reduced, Brown and Red poor, Grey no report. Times are Zulu (Z).'}</small>`;
+ $('list').innerHTML=got===null?'':have.map(card).join('')+(none.length?`<details id="nrep"${wasOpen?' open':''}><summary>${ar_?'بلا تقرير حالي':'No current report'} (${none.length})</summary>${none.map(card).join('')}</details>`:'');
  $('ov').innerHTML=overview(ovl.filter(Boolean),lang,24);
  $('cs').innerHTML=csKey(lang);
  extras(levels);
  today(levels);
  $('layers').innerHTML=['wind','pressure','temp','visibility','satellite'].map((x,i)=>`<a href="#map" onclick="windy('${x}');return false">${(lang=='en'?['Wind','Pressure','Temperature','Visibility','Satellite']:['الرياح','الضغط','الحرارة','الرؤية','الأقمار الصناعية'])[i]}</a>`).join(' · ');
- drawMap(lang,A.map((a,k)=>({lat:a[3],lon:a[4],c:train[k].col?train[k].col[3]:'#bbb',html:`<b>${a[lang=='ar'?2:1]}</b> (${a[0]})<br>${cn(train[k].col)}<br><a href="#d${a[0]}" onclick="const d=document.querySelector('#list details:nth-of-type(${k+1})');d.open=true;d.scrollIntoView()">▼</a>`})))}
+ drawMap(lang,A.map((a,k)=>({lat:a[3],lon:a[4],c:train[k].col?train[k].col[3]:'#bbb',html:`<b>${a[lang=='ar'?2:1]}</b> (${a[0]})<br>${cn(train[k].col)}<br><a href="#d${a[0]}" onclick="const d=document.getElementById('${a[0]}');d.open=true;d.scrollIntoView()">▼</a>`})))}
 async function load(){
  const u='https://api.open-meteo.com/v1/forecast?latitude='+A.map(a=>a[3])+'&longitude='+A.map(a=>a[4])+'&current=temperature_2m&hourly=visibility,wind_gusts_10m,weather_code,pressure_msl,precipitation,cloud_cover_low,temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_speed_120m,wind_direction_120m&daily=precipitation_sum,weather_code,visibility_min,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&wind_speed_unit=kn&forecast_days=10&timezone=Africa%2FCairo';
  try{const r=await fetch(u);if(!r.ok)throw 0;F=await r.json();stamp=new Date()}catch(e){F=null}
  try{const r=await fetch('https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/main/metar.txt?'+Date.now());O=r.ok?split(await r.text()):{}}catch(e){O={}}
  try{const r=await fetch('https://metar.vatsim.net/'+A.map(a=>a[0]).join(','));if(r.ok)mergeLive(O,await r.text())}catch(e){}
- render();await Promise.all([loadUp(),loadExtra()]);render()}
+ got=true;render();await Promise.all([loadUp(),loadExtra()]);render()}
 $('lang').onclick=()=>{lang=lang=='en'?'ar':'en';render()};
 render();load();setInterval(load,9e5);
-</script><script src="flightx.js?587a388b"></script><script src="home.js?e59eee8d"></script><script src="sat.js?dd62ce11"></script>
+</script><nav id="bar" dir="ltr"><a href="flight.html">Flight folder<br>ملف الرحلة</a><a href="#mapbox">Map<br>الخريطة</a><a href="#satbox">Satellite<br>الأقمار</a><a href="#days">10 days<br>١٠ أيام</a><a href="flight.html#profile">My profile<br>ملفي</a></nav>
+<script src="flightx.js?587a388b"></script><script src="home.js?e59eee8d"></script><script src="sat.js?dd62ce11"></script>
 <script src="trend.js?f747ad7b"></script>
 <script src="ask.js?2a379230"></script>
 <script src="health.js?c9eeff11"></script>
 <script src="isobar.js?5e159f8f"></script><script src="nview.js?eafe614e"></script><script src="notamsum.js?0fa15523"></script>
 <script data-goatcounter="https://egyptweather.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<style>@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}button,.leaflet-container,#mapbox{display:none!important}details,table,svg{break-inside:avoid}}</style>
+<style>@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}button,.leaflet-container,#mapbox,#bar{display:none!important}details,table,svg{break-inside:avoid}}</style>
 </html>
 <script src="offline.js?a033ce45"></script>
 <script src="app.js?c64a21b3"></script>
-<script src="accuracy.js?fcdbbad5"></script>
+<script src="accuracy.js?26847ab3"></script>

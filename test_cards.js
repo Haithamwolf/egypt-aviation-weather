@@ -1,0 +1,10 @@
+const assert=require('assert');eval(require('fs').readFileSync(__dirname+'/cards.js','utf8')+';global.g=tafGroups;global.w=tafWhen');
+const now=Date.UTC(2026,11,29,12,0);
+const G=g('TAF HECA 291100Z 2912/3018 21010KT 9999 SCT030\n TEMPO 3002/3006 2000 BR\n PROB30 TEMPO 3003/3005 0500 FG VV002\n BECMG 3012/3014 36010KT=',now);
+assert.deepStrictEqual(G.map(x=>x.kind),['BASE','TEMPO','PROB30 TEMPO','BECMG']);
+assert.strictEqual(G[1].vis,2000);assert.strictEqual(G[2].vis,500);assert.strictEqual(G[2].base,200);
+assert.strictEqual(w(G[1]),'at times 30/0200Z to 30/0600Z');
+assert.strictEqual(g('TAF HECA 291100Z 2912/3018 21010KT 2000 BECMG 2914/2916 9999',now)[0].to,Date.UTC(2026,11,29,16));
+assert.strictEqual(g('TAF HECA 311100Z 3112/0118 9999 TEMPO 0102/0106 1000',Date.UTC(2026,11,31,12))[1].from,Date.UTC(2027,0,1,2));
+assert.deepStrictEqual(g('',now),[]);
+console.log('ok');

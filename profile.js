@@ -75,7 +75,7 @@ if(typeof module!=='undefined')module.exports={pfGusty,pfDates,pfWind,pfMerge,pf
 else{
 let P={flights:[]};try{P={...P,...JSON.parse(localStorage.getItem('profile'))}}catch(_){}
 const keep=()=>{try{localStorage.setItem('profile',JSON.stringify(P));return true}catch(_){return false}};
-const box=document.createElement('details');box.id='prof';
+const box=document.createElement('details');box.id='prof';box.open=location.hash==='#profile';
 box.innerHTML=`<summary><b>👤 My profile / ملفي</b></summary>
 <p><small>Saved on this device only: no password, nothing uploaded. Forecast points are sent to the free weather service. / يُحفظ على جهازك فقط</small></p>
 <style>#prof .s{float:none;display:inline-block;margin-inline-start:6px}.pfstrip{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
