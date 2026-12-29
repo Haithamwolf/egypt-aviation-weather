@@ -42,9 +42,10 @@ if(typeof module!=='undefined')module.exports=VIS;
 const real=window.fetch.bind(window),FRESH=30*60e3,STALE=3*3600e3;let bar;
 const say=t=>{if(!bar){bar=document.createElement('div');bar.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#ffd34d;color:#000;border-radius:8px;padding:8px;text-align:center;font-size:14px';document.body.append(bar)}bar.textContent=t?t+'  ✕':'';bar.hidden=!t;bar.onclick=()=>bar.hidden=true;clearTimeout(bar.t);bar.t=setTimeout(()=>bar.hidden=true,12000)};
 // Backup: our own copy of NOAA GFS (public domain), refreshed every 6 hours, answered in the same shape as Open-Meteo
+const quick=(u,o)=>real(u,{...o,signal:AbortSignal.timeout(20000)});
 const WX='https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/',SOURCES={gfs:{dir:''},ecmwf:{dir:'ecmwf/'},ukmo:{dir:'../vis/'}};
-const index=async S=>{if(!S.idx||Date.now()-S.at>6e5){const r=await real(WX+S.dir+'index.json',{cache:'no-cache'});if(!r.ok)throw r.status;const j=await r.json();if(!S.idx||S.idx.run!==j.run)S.tiles={};S.idx=j;S.at=Date.now()}return S.idx};
-const tile=(S,la,lo)=>S.tiles[la+'_'+lo]??=real(`${WX}${S.dir}t_${la}_${lo}.bin.gz?${S.idx.run}`).then(r=>{if(!r.ok)throw r.status;return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}).then(b=>new Int16Array(b)).catch(e=>{delete S.tiles[la+'_'+lo];throw e});
+const index=async S=>{if(!S.idx||Date.now()-S.at>6e5){const r=await quick(WX+S.dir+'index.json',{cache:'no-cache'});if(!r.ok)throw r.status;const j=await r.json();if(!S.idx||S.idx.run!==j.run)S.tiles={};S.idx=j;S.at=Date.now()}return S.idx};
+const tile=(S,la,lo)=>S.tiles[la+'_'+lo]??=quick(`${WX}${S.dir}t_${la}_${lo}.bin.gz?${S.idx.run}`).then(r=>{if(!r.ok)throw r.status;return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}).then(b=>new Int16Array(b)).catch(e=>{delete S.tiles[la+'_'+lo];throw e});
 async function point(S,lat,lon){const I=S.idx;if(lat<I.s||lat>I.n||lon<I.w||lon>I.e)throw Error('outside');
  const la=Math.min(I.n-I.tile,I.s+Math.floor((lat-I.s)/I.tile)*I.tile),lo=Math.min(I.e-I.tile,I.w+Math.floor((lon-I.w)/I.tile)*I.tile),a=await tile(S,la,lo),
   side=I.tile/I.d+1,fy=(lat-la)/I.d,fx=(lon-lo)/I.d,y=Math.min(side-2,Math.floor(fy)),x=Math.min(side-2,Math.floor(fx)),
@@ -77,7 +78,7 @@ function reading(get,name,ms){
 const offset=(tz,ms)=>{if(!tz||/^(gmt|utc)$/i.test(tz))return 0;const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'shortOffset'}).formatToParts(ms).find(x=>x.type==='timeZoneName').value.match(/([+-]\d+)/);return p?+p[1]*36e5:0};
 // Last resort: MET Norway (CC BY 4.0), worldwide surface forecast. No visibility and no upper winds, so those stay empty.
 async function metno(lat,lon){
- const r=await real(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`);if(!r.ok)throw r.status;
+ const r=await quick(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`);if(!r.ok)throw r.status;
  const list=(await r.json()).properties.timeseries.map(x=>({ms:Date.parse(x.time),d:x.data}));
  return (name,ms)=>{const e=list.reduce((a,b)=>Math.abs(b.ms-ms)<Math.abs(a.ms-ms)?b:a);if(Math.abs(e.ms-ms)>3*36e5)return null;
   const d=e.d.instant.details,dir=d.wind_from_direction*Math.PI/180,next=e.d.next_1_hours?.details?.precipitation_amount,six=e.d.next_6_hours?.details?.precipitation_amount;
@@ -124,12 +125,14 @@ const weather=async(u,o)=>{
   old=await box?.match(url),age=old?Date.now()-old.headers.get('x-at'):Infinity;
  if(age<ttl)return old;
  let r;
- try{r=await real(u,o)}catch(e){const alt=await backup(url).catch(()=>null);if(!alt)throw e;return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
- if(r.status===429){
-  const alt=await backup(url).catch(()=>null);
-  if(alt){if(alt.norway)say('Main and NOAA backup are not available here: using MET Norway (CC BY 4.0). No visibility or upper winds from this source, check METAR and TAF. / لا توجد بيانات رؤية أو رياح علوية من هذا المصدر، راجع METAR وTAF');else if(alt.run!=='terrain')say(`Main weather service is full for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
+ try{r=await real(u,o)}catch{}
+ // no answer, full or broken: backup (tried twice), then a saved copy, then one fresh try of the main service
+ if(!r||r.status===429||r.status>=500){
+  const alt=await backup(url).catch(()=>backup(url)).catch(()=>null);
+  if(alt){if(alt.norway)say('Main and NOAA backup are not available here: using MET Norway (CC BY 4.0). No visibility or upper winds from this source, check METAR and TAF. / لا توجد بيانات رؤية أو رياح علوية من هذا المصدر، راجع METAR وTAF');else if(alt.run!=='terrain')say(`Main weather service is ${r?.status===429?'full':'not answering'} for now: using the backup source, NOAA GFS model run ${alt.run} (ECMWF open data, CC BY 4.0, for comparison). Always confirm with METAR and TAF. / تأكد دائمًا من METAR وTAF`);return new Response(JSON.stringify(alt.data),{headers:{'content-type':'application/json'}})}
   if(age<STALE){const t=new Date(+old.headers.get('x-at')).toTimeString().slice(0,5);say(`Weather service busy: showing data saved at ${t}. / تعرض بيانات محفوظة الساعة ${t}`);return old}
-  say('The free weather service is full and the backup does not cover this request. / الخدمة ممتلئة والمصدر الاحتياطي لا يغطي هذا الطلب')}
+  if(!r)r=await real(u,o?.signal?{...o,signal:AbortSignal.timeout(20000)}:o);
+  if(r.status===429)say('The free weather service is full and the backup does not cover this request. / الخدمة ممتلئة والمصدر الاحتياطي لا يغطي هذا الطلب')}
  if(r.ok&&box)box.put(url,new Response(await r.clone().blob(),{headers:{'content-type':'application/json','x-at':Date.now()}})).catch(()=>{});
  return r};
 // whatever source answered, rewrite its visibility with the official reports and the Met Office model

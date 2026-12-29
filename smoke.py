@@ -45,7 +45,7 @@ with sync_playwright() as p:
         page.wait_for_function("/page \\d/.test(document.querySelector('#ask .out').innerText)", timeout=90000)
 
     def briefing(rules, level, speed, label):
-        def job():
+        def attempt():
             page.goto(SITE + 'flight.html', wait_until='domcontentloaded')
             page.wait_for_timeout(3000)
             page.evaluate("document.getElementById('routebox').open=true")
@@ -53,8 +53,20 @@ with sync_playwright() as p:
             page.click('#gobtn')
             page.wait_for_function("document.querySelectorAll('#out h2.sec').length>=6||document.querySelector('#out').innerText.includes('Could not')", timeout=120000)
             if page.locator('#out h2.sec').count() < 6:
-                problems.append(f'{label} briefing does not build: {page.inner_text("#out")[:100]}')
-                return
+                return page.inner_text('#out')[:100]
+
+        def job():
+            # one network hiccup must not put a warning on the public page: warn only when it fails twice
+            try:
+                first = attempt()
+            except Exception as e:
+                first = type(e).__name__
+            if first:
+                second = attempt()
+                if second:
+                    problems.append(f'{label} briefing does not build: {second}')
+                    return
+                health['notes'].append(f'{label} briefing needed a second try: {first}')
             page.click('#fly3d > button')
             page.wait_for_selector('#fly3d .list h4', timeout=90000)
         return job
