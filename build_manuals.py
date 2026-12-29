@@ -11,9 +11,15 @@ BOOKS = [
     ('phak', "Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25C)", F + 'regulations_policies/handbooks_manuals/aviation/faa-h-8083-25c.pdf'),
     ('hfh', 'Helicopter Flying Handbook (FAA-H-8083-21B)', D + 'helicopter_flying_handbook/helicopter_flying_handbook.pdf'),
     ('awh', 'Aviation Weather Handbook (FAA-H-8083-28B)', H + 'FAA-H-8083-28B.pdf'),
+    ('afh', 'Airplane Flying Handbook (FAA-H-8083-3C)', D + 'airplane_handbook/00_afh_full.pdf'),
+    ('iph', 'Instrument Procedures Handbook (FAA-H-8083-16B)', D + 'instrument_procedures_handbook/FAA-H-8083-16B.pdf'),
+    ('rmh', 'Risk Management Handbook (FAA-H-8083-2A)', H + '2022-06/risk_management_handbook_2A.pdf'),
+    ('wbh', 'Weight and Balance Handbook (FAA-H-8083-1B)', D + 'FAA-H-8083-1.pdf'),
 ]
 os.makedirs('manuals', exist_ok=True)
 index, failed = [], []
+try: old = {b['key']: b for b in json.load(open('manuals/index.json'))}
+except OSError: old = {}
 for key, title, url in BOOKS:
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (egypt-aviation-weather manuals index)'})
@@ -30,6 +36,7 @@ for key, title, url in BOOKS:
         print(key, len(pages))
     except Exception as e:
         failed.append(key)
+        if key in old: index.append(old[key])  # a failed download must not remove a book already there
         print(key, 'FAILED', e)
 json.dump(index, open('manuals/index.json', 'w'))
 assert index, 'no manual could be downloaded'
