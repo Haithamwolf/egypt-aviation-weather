@@ -57,10 +57,18 @@ with sync_playwright() as p:
             page.wait_for_selector('#fly3d .list h4', timeout=90000)
         return job
 
+    def pdf_reader():
+        pages = page.evaluate(r"""async()=>{const box=document.createElement('div');
+            const pdf='%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 72 72]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
+            await attach(box,[new File([pdf],'t.pdf')]);return box.querySelectorAll('canvas').length}""")
+        if pages != 1:
+            problems.append('The flight folder cannot open a PDF chart.')
+
     step('main page', home)
     step('satellite picture', satellite)
     step('manual search', manuals)
     step('jet briefing and 3D view', briefing('I', 300, 450, 'Jet'))
+    step('PDF chart reader', pdf_reader)
     step('low-level briefing and 3D view', briefing('V', 1000, 110, 'Low-level'))
     if errors:
         problems.append(f'Page code errors: {errors[0]}')
