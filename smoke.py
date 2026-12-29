@@ -40,6 +40,7 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#satbox img').src.includes('rgb_fog')&&document.querySelector('#satbox img').complete&&document.querySelector('#satbox img').naturalWidth>0", timeout=60000)
 
     def manuals():
+        page.click('#jarvis')
         page.fill('#ask input', 'holding pattern entry')
         page.click('#ask button')
         page.wait_for_function("/page \\d/.test(document.querySelector('#ask .out').innerText)", timeout=90000)
