@@ -4,7 +4,7 @@ import json
 from playwright.sync_api import sync_playwright
 
 import os
-SITE = os.environ.get('SITE', 'https://haithamwolf.github.io/egypt-aviation-weather/')
+SITE = os.environ.get('SITE', 'https://egwx.org/')
 health = json.load(open('health/health.json'))
 problems = health['problems']
 
