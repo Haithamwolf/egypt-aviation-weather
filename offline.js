@@ -44,13 +44,21 @@
   let ask = null;
   const box = document.createElement('div'), css = 'float:none;width:100%;padding:12px;margin:0;font-size:16px;cursor:pointer';
   box.id = 'install'; box.style.cssText = 'margin:8px 0;text-align:center';
-  box.innerHTML = `<button type="button" style="${css}">📲 Install the app / ثبّت التطبيق</button><p hidden style="margin:6px 0"></p><a href="#" style="font-size:13px">Already installed / مثبت بالفعل</a>`;
+  box.innerHTML = `<button type="button" style="${css}">📲 Install the app / ثبّت التطبيق</button><p hidden style="margin:6px 0;white-space:pre-line;font-size:15px;line-height:1.7"></p><a href="#" style="font-size:13px">Already installed / مثبت بالفعل</a>`;
   const [go, how, done] = box.children;
   go.onclick = async () => {
     if (ask) { const e = ask; ask = null; e.prompt(); await e.userChoice; return; }
     how.hidden = false;
-    how.textContent = ios ? 'Tap the Share button, then "Add to Home Screen". / اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'
-      : 'Open the browser menu (⋮ or ☰), then "Install app" or "Add to Home screen". / افتح قائمة المتصفح ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»';
+    // browsers inside social apps cannot add to the home screen at all
+    if (/FBAN|FBAV|Instagram|TikTok|musical_ly|Snapchat|Line\/|; wv\)/.test(ua)) {
+      navigator.clipboard?.writeText(location.href).catch(() => {});
+      how.textContent = `This app's browser cannot install. Open egwx.org in ${ios ? 'Safari' : 'Chrome'} (link copied if allowed), then press Install.\nمتصفح هذا التطبيق لا يثبّت. افتح egwx.org في ${ios ? 'Safari' : 'Chrome'} ثم اضغط «ثبّت التطبيق»`;
+      return;
+    }
+    // Apple gives no way to do this for the user: show the taps
+    how.textContent = ios
+      ? '1. Tap Share ⬆️ (if you do not see it, tap ⋯ first)\n2. Scroll down, tap "Add to Home Screen" ➕\n3. Tap "Add"\n\n١. اضغط زر المشاركة ⬆️ (إن لم تجده اضغط ⋯ أولاً)\n٢. انزل واضغط «إضافة إلى الشاشة الرئيسية» ➕\n٣. اضغط «إضافة»'
+      : 'Open the browser menu (⋮ or ☰), then "Install app" or "Add to Home screen".\nافتح قائمة المتصفح ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»';
   };
   done.onclick = e => { e.preventDefault(); mark(true); box.remove(); };
   addEventListener('appinstalled', () => { mark(true); box.remove(); });
