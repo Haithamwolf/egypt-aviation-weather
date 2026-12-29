@@ -36,6 +36,8 @@ with sync_playwright() as p:
     def satellite():
         page.locator('#satbox img').scroll_into_view_if_needed()
         page.wait_for_function("document.querySelector('#satbox img').naturalWidth>0", timeout=60000)
+        page.select_option('#satbox select >> nth=0', 'mtg_fd:rgb_fog')
+        page.wait_for_function("document.querySelector('#satbox img').src.includes('rgb_fog')&&document.querySelector('#satbox img').complete&&document.querySelector('#satbox img').naturalWidth>0", timeout=60000)
 
     def manuals():
         page.fill('#ask input', 'holding pattern entry')
