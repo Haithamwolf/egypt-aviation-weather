@@ -61,3 +61,7 @@ json.dump({'ap':AP,'rw':RW,'fq':FQ,'nv':NV,'vor':VOR,'land':LAND,'hp':HP},open('
 assert set(EG)<=set(AP),set(EG)-set(AP)
 assert all(i in EG for i in AP if i.startswith('HE'))
 print(len(AP),len(RW),len(VOR),len(LAND),'LFPB' in AP,'KJFK' in AP,AP['KJFK'],AP['HECA'])
+# every other 4-letter civil airport abroad, only loaded by the home page when a typed code is not in the list above
+json.dump({a['ident']:[a['name'],a['municipality'],CC.get(a['iso_country'],a['iso_country']),round(float(a['latitude_deg']),3),round(float(a['longitude_deg']),3)]
+  for a in rows if re.fullmatch('[A-Z]{4}',a['ident']) and a['ident'] not in keep and a['type']!='closed' and a['iso_country']!='EG' and not a['ident'].startswith('HE') and not MIL.search(a['name'])},
+  open('icao.json','w'),separators=(',',':'),ensure_ascii=False)
