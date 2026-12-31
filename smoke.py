@@ -33,6 +33,12 @@ with sync_playwright() as p:
         if missing:
             problems.append(f'Gaps in the Cairo forecast: {", ".join(missing)}.')
 
+    def place():
+        page.click('#placebtn')
+        page.select_option('#place select', 'HECA')
+        page.wait_for_function("document.querySelectorAll('#place .out .scroll table tr').length>=11", timeout=90000)
+        page.click('#place form button')
+
     def satellite():
         page.locator('#satbox img').scroll_into_view_if_needed()
         page.wait_for_function("document.querySelector('#satbox img').naturalWidth>0", timeout=60000)
@@ -80,6 +86,7 @@ with sync_playwright() as p:
             problems.append('The flight folder cannot open a PDF chart.')
 
     step('main page', home)
+    step('weather for a place', place)
     step('satellite picture', satellite)
     step('manual search', manuals)
     step('jet briefing and 3D view', briefing('I', 300, 450, 'Jet'))
