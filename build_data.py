@@ -1,6 +1,7 @@
 import csv,json,re
 R=''
-rd=lambda f:list(csv.DictReader(open(R+f,encoding='utf-8')))
+# Alexandria is HEAX since September 2025; OurAirports still files it under the old code
+rd=lambda f:list(csv.DictReader(open(R+f,encoding='utf-8').read().replace('"HEBA"','"HEAX"').splitlines(keepends=True)))
 idx=open('index.html',encoding='utf-8').read()
 A=re.search(r'^const A=\[.*$',idx,re.M)[0]
 EG={m[0]:(m[1],m[2]) for m in re.findall(r"\['(HE[A-Z]{2})','([^']+)','([^']+)'",A)}
