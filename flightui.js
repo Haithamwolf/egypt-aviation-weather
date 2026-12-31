@@ -20,7 +20,7 @@ const hm=m=>`${String(Math.floor(Math.round(m)/60)).padStart(2,'0')}:${String(Ma
 const day=d=>d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).toUpperCase();
 const cairo=d=>d.toLocaleString('sv-SE',{timeZone:'Africa/Cairo'}).slice(0,16);
 function cairoToDate(s){let d=new Date(s+':00Z');const off=new Date(cairo(d).replace(' ','T')+':00Z')-d;return new Date(d-off)}
-let DB;const code=v=>String(v).trim().slice(0,4).toUpperCase();
+let DB;const code=v=>String(v).trim().slice(0,4).toUpperCase().replace(/^HEBA$/,'HEAX'); // Alexandria's old code
 const ready=fetch('fldata.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(d=>{DB=d;Object.assign(RW,d.rw);
 $('aps').innerHTML=Object.entries(d.ap).map(([i,a])=>`<option value="${i}">${esc(a[1]||a[0])}, ${esc(a[2])} · ${esc(a[0])}</option>`).join('')});
 ready.catch(()=>$('out').innerHTML='<p class="box">Could not load the airport list. Reload the page. / تعذّر تحميل قائمة المطارات</p>');

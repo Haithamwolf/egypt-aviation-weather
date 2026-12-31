@@ -2,7 +2,7 @@
 Per airport the newest METAR and TAF win, so a stale or missing answer from one source changes nothing."""
 import concurrent.futures as cf, datetime as dt, re, sys, urllib.request
 
-IDS = 'HECA HESX HECP HEBA HEAL HEMM HEGN HESH HEMA HELX HESN HEBL HEAT HESG HEPS HEAR HETR HETB HESC HESW HEDK HEKG HEOW'.split()
+IDS = 'HECA HESX HECP HEAX HEAL HEMM HEGN HESH HEMA HELX HESN HEBL HEAT HESG HEPS HEAR HETR HETB HESC HESW HEDK HEKG HEOW'.split()
 NOAA = {'METAR': 'https://tgftp.nws.noaa.gov/data/observations/metar/stations/{}.TXT',
         'TAF': 'https://tgftp.nws.noaa.gov/data/forecasts/taf/stations/{}.TXT'}
 MAX_HOURS = {'METAR': 6, 'TAF': 30}

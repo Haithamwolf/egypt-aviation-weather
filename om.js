@@ -1,6 +1,6 @@
 // Visibility: official METAR/TAF at airports; elsewhere the lower of the weather model and the UK Met Office 10 km model.
 const VIS=(()=>{
-const AP=[['HECA',30.112,31.397],['HESX',30.108,30.896],['HECP',30.065,31.84],['HEBA',30.932,29.696],['HEAL',30.924,28.462],['HEMM',31.324,27.222],['HEGN',27.177,33.797],['HESH',27.977,34.395],['HEMA',25.556,34.592],['HELX',25.671,32.707],['HESN',23.964,32.82],['HEBL',22.376,31.612],['HEAT',27.047,31.012],['HESG',26.343,31.743],['HEPS',31.279,32.24],['HEAR',31.073,33.836],['HETR',28.209,33.646],['HETB',29.588,34.778],['HESC',28.685,34.063],['HESW',29.344,25.507],['HEDK',25.411,29.003],['HEKG',25.474,30.591],['HEOW',22.586,28.722]];
+const AP=[['HECA',30.112,31.397],['HESX',30.108,30.896],['HECP',30.065,31.84],['HEAX',30.932,29.696],['HEAL',30.924,28.462],['HEMM',31.324,27.222],['HEGN',27.177,33.797],['HESH',27.977,34.395],['HEMA',25.556,34.592],['HELX',25.671,32.707],['HESN',23.964,32.82],['HEBL',22.376,31.612],['HEAT',27.047,31.012],['HESG',26.343,31.743],['HEPS',31.279,32.24],['HEAR',31.073,33.836],['HETR',28.209,33.646],['HETB',29.588,34.778],['HESC',28.685,34.063],['HESW',29.344,25.507],['HEDK',25.411,29.003],['HEKG',25.474,30.591],['HEOW',22.586,28.722]];
 const airport=(a,o)=>AP.find(p=>Math.abs(p[1]-a)<.08&&Math.abs(p[2]-o)<.08)?.[0];
 // day-hour(-minute) of a report as a time, taking the month that puts it nearest to now
 const when=(d,h,m,now)=>{const n=new Date(now);return [-1,0,1].map(k=>Date.UTC(n.getUTCFullYear(),n.getUTCMonth()+k,d,h,m)).sort((a,b)=>Math.abs(a-now)-Math.abs(b-now))[0]};

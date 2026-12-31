@@ -7,7 +7,7 @@ const w=pfWind([[20,350],[20,10],[null,null]]);assert(Math.round(w.dir)%360===0&
 assert.deepStrictEqual(pfMerge([[3,['fog']],[6,['fog']],[4,['rain']]]),['fog (03:00 to 06:00 LT)','rain (04:00 LT)']);
 assert.deepStrictEqual(pfLimits(3000,10,35,'HECA',5000,30),['visibility below your minimum','wind above your landing limit at HECA']);
 assert.deepStrictEqual(pfLimits(3000,40,40,0,0,30),[]);
-assert.deepStrictEqual(pfMerge([[6,['wind above your landing limit at HECA']],[7,['wind above your landing limit at HEBA']]]),['wind above your landing limit at HECA HEBA (06:00 to 07:00 LT)']);
+assert.deepStrictEqual(pfMerge([[6,['wind above your landing limit at HECA']],[7,['wind above your landing limit at HEAX']]]),['wind above your landing limit at HECA HEAX (06:00 to 07:00 LT)']);
 assert.strictEqual(pfTafWind([['prevailing','32012KT 9999'],['TEMPO','35018G32KT']]),32);assert.strictEqual(pfTafWind(null),null);
 assert.strictEqual(Math.round(5*PFVU.km),5000);assert.strictEqual(Math.round(10000*PFVU.ft),3048);
 assert.strictEqual(pfRanges([14,6,8,7]),'06:00 to 08:00, 14:00 LT');assert.strictEqual(pfRanges([]),'');

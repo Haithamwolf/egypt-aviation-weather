@@ -2,7 +2,7 @@
 Data: NOTAMET (notamet.com), CC BY 4.0. ponytail: 9 pages every 6 h; use their API key if more is needed."""
 import re, json, html, time, datetime as dt, urllib.request
 
-PORTS = 'HECA HESH HEGN HELX HESN HEBA HEMA HEAL HECC'.split()
+PORTS = 'HECA HESH HEGN HELX HESN HEAX HEMA HEAL HECC'.split()
 now = dt.datetime.now(dt.timezone.utc)
 
 def parse(page):

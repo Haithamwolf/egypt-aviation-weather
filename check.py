@@ -5,7 +5,7 @@ import array, base64, datetime as dt, gzip, hashlib, json, os, re, subprocess, t
 SITE = 'https://egwx.org/'
 WX = 'https://raw.githubusercontent.com/Haithamwolf/egypt-aviation-weather/wx/'
 KEY = {'HECA': (30.112, 31.397), 'HESH': (27.977, 34.395), 'HEGN': (27.177, 33.797), 'HELX': (25.671, 32.707),
-       'HEBA': (30.932, 29.696), 'HESN': (23.964, 32.820), 'HEMM': (31.324, 27.222), 'HESX': (30.108, 30.896)}
+       'HEAX': (30.932, 29.696), 'HESN': (23.964, 32.820), 'HEMM': (31.324, 27.222), 'HESX': (30.108, 30.896)}
 now = dt.datetime.now(dt.timezone.utc)
 problems, notes = [], []
 
